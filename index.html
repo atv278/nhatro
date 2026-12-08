@@ -171,7 +171,11 @@ const CLOUD = !!FIREBASE_CONFIG.apiKey;
 const KEY = 'quanlynhatro.v1';
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const fmt = n => new Intl.NumberFormat('vi-VN').format(Math.round(n || 0)) + ' đ';
+const fmt = n => new Intl.NumberFormat('vi-VN').format(Math.round(n || 0)) + ' VNĐ';
+const moneyStr = n => n ? new Intl.NumberFormat('vi-VN').format(Math.round(n)) : '';
+const parseMoney = v => Number(String(v == null ? '' : v).replace(/\D/g, '')) || 0;
+const moneyIn = (attrs, val) => `<span class="mny"><input type="text" inputmode="numeric" data-money ${attrs} value="${moneyStr(val)}" placeholder="0"><b>VNĐ</b></span>`;
+document.addEventListener('input', e => { const t = e.target; if (t && t.dataset && t.dataset.money !== undefined) { const dg = t.value.replace(/\D/g, ''); t.value = dg ? Number(dg).toLocaleString('vi-VN') : ''; } }, true);
 const fmtN = n => new Intl.NumberFormat('vi-VN').format(Math.round((n || 0) * 100) / 100);
 const short = n => n >= 1e6 ? (n / 1e6).toFixed(n >= 1e7 ? 0 : 1).replace('.0', '') + 'tr' : n >= 1e3 ? Math.round(n / 1e3) + 'k' : String(Math.round(n));
 const uid = () => Math.random().toString(36).slice(2, 10);
@@ -193,6 +197,9 @@ function normalize(d) {
   d = d || {settings: {elec: 3500, water: 100000, mgmt: 0}, rooms: [], bills: {}};
   d.house = d.house || '';
   d.settings = d.settings || {elec: 3500, water: 100000, mgmt: 0};
+  d.settings.services = d.settings.services || []; d.settings.hidden = d.settings.hidden || [];
+  d.settings.units = Object.assign({elec: 'KWh', water: 'Người', mgmt: 'Tháng', extra: 'Tháng'}, d.settings.units || {});
+  d.settings.qty = Object.assign({mgmt: 1, extra: 1}, d.settings.qty || {});
   if (d.settings.rent == null) d.settings.rent = 0; if (d.settings.extra == null) d.settings.extra = 0; if (d.settings.extraNote == null) d.settings.extraNote = '';
   d.people = d.people || []; d.contracts = d.contracts || [];
   d.rooms.forEach(r => { if (!r.floor) r.floor = 1; });
@@ -216,8 +223,9 @@ function calc(b) {
   const kwh = hasNew ? Math.max(0, b.new - (b.old || 0)) : 0;
   const elec = kwh * (b.elecPrice || 0);
   const water = (b.people || 0) * (b.waterPrice || 0);
-  const total = (b.rent || 0) + elec + water + (b.mgmt || 0) + (b.extra || 0);
-  return {kwh, elec, water, total, bad: hasNew && b.new < (b.old || 0)};
+  const svc = (b.svc || []).reduce((a, x) => a + (x.amount || 0), 0);
+  const total = (b.rent || 0) + elec + water + (b.mgmt || 0) + (b.extra || 0) + svc;
+  return {kwh, elec, water, svc, total, bad: hasNew && b.new < (b.old || 0)};
 }
 function monthBills(m) { return Object.values(S.bills[m] || {}).sort((a, b) => (floorOf(a) - floorOf(b)) || nat(a.roomName, b.roomName)); }
 function prevReading(roomId, month) {
@@ -226,6 +234,9 @@ function prevReading(roomId, month) {
   const b = S.bills[ms[ms.length - 1]][roomId];
   return b.new != null ? b.new : b.old;
 }
+const mgmtAmt = () => (S.settings.mgmt || 0) * (S.settings.qty.mgmt || 1);
+const extraAmt = () => (S.settings.extra || 0) * (S.settings.qty.extra || 1);
+const svcSnap = () => (S.settings.services || []).filter(x => x.name).map(x => ({name: x.name, price: x.price || 0, qty: x.qty || 1, unit: x.unit || '', amount: (x.price || 0) * (x.qty || 1)}));
 function createBills(month) {
   S.bills[month] = S.bills[month] || {};
   S.rooms.filter(r => r.active).forEach(r => {
@@ -236,8 +247,8 @@ function createBills(month) {
       old: old != null ? old : (r.startReading || 0), new: null,
       people: roomPeople(r), rent: r.rent || 0,
       elecPrice: r.elecPrice != null ? r.elecPrice : S.settings.elec, waterPrice: S.settings.water,
-      mgmt: r.mgmt != null ? r.mgmt : S.settings.mgmt,
-      extra: r.extra != null ? r.extra : (S.settings.extra || 0), extraNote: r.extra != null ? (r.extraNote || '') : (S.settings.extraNote || ''), paid: false
+      mgmt: r.mgmt != null ? r.mgmt : mgmtAmt(), svc: svcSnap(),
+      extra: r.extra != null ? r.extra : extraAmt(), extraNote: r.extra != null ? (r.extraNote || '') : (S.settings.extraNote || ''), paid: false
     };
   });
   save();
@@ -326,6 +337,7 @@ function billCard(b) {
       <div><span data-out="waterLbl"></span><span data-out="water"></span></div>
       <div><span>Tiền dịch vụ</span><span data-out="mgmt"></span></div>
       <div data-out-row="extra"><span data-out="extraLbl"></span><span data-out="extra"></span></div>
+      <div data-out-svc style="display:block;padding:0"></div>
     </div>
     <div class="row spread" style="margin-top:10px">
       <div class="row" style="gap:8px"><label class="paid"><input type="checkbox" data-f="paid" ${b.paid ? 'checked' : ''}> Đã thu</label>
@@ -360,6 +372,7 @@ function paintCard(card) {
   const pd = card.querySelector('[data-f="paidAt"]'); pd.hidden = !b.paid; if (document.activeElement !== pd) pd.value = b.paidAt || '';
   set('extraLbl', 'Chi phí phát sinh' + (b.extraNote ? ': ' + b.extraNote : ''));
   set('extra', fmt(b.extra));
+  const sv = card.querySelector('[data-out-svc]'); if (sv) sv.innerHTML = (b.svc || []).map(x => `<div style="display:flex;justify-content:space-between;gap:10px"><span>${esc(x.name)} (${fmtN(x.qty)} ${esc(x.unit)})</span><span>${fmt(x.amount)}</span></div>`).join('');
   card.querySelector('[data-out-row="extra"]').style.display = b.extra ? '' : 'none';
   set('state', c.bad ? 'Số mới nhỏ hơn số cũ!' : b.paid ? '✓ Đã thu' + (b.paidAt ? ' ' + fmtDate(b.paidAt) : '') : 'Chưa thu', c.bad ? 'bad' : b.paid ? 'good' : 'warn');
 }
@@ -367,7 +380,7 @@ function updateSummary() {
   const box = $('#sum'); if (!box) return;
   const bs = monthBills(ui.month);
   let total = 0, paid = 0, kwh = 0, n = 0, rent = 0, elec = 0, water = 0, svc = 0, extra = 0;
-  bs.forEach(b => { const c = calc(b); total += c.total; kwh += c.kwh; rent += b.rent || 0; elec += c.elec; water += c.water; svc += b.mgmt || 0; extra += b.extra || 0; if (b.paid) { paid += c.total; n++; } });
+  bs.forEach(b => { const c = calc(b); total += c.total; kwh += c.kwh; rent += b.rent || 0; elec += c.elec; water += c.water; svc += (b.mgmt || 0) + c.svc; extra += b.extra || 0; if (b.paid) { paid += c.total; n++; } });
   box.innerHTML = `<div class="grid stats">
     <div class="stat"><small>Tổng phải thu</small><b>${fmt(total)}</b></div>
     <div class="stat"><small>Đã thu (${n}/${bs.length} phòng)</small><b class="good">${fmt(paid)}</b></div>
@@ -449,9 +462,10 @@ function invoiceCanvas(b, month) {
   month = month || ui.month;
   const c = calc(b), W = 760, P = 36, house = S.house || 'Nhà trọ';
   const rows = [['Tiền phòng', '', fmt(b.rent)],
-    ['Tiền điện', b.new == null ? 'Chưa chốt số điện' : `Số cũ ${fmtN(b.old)} → Số mới ${fmtN(b.new)} = ${fmtN(c.kwh)} kWh × ${fmtN(b.elecPrice)} đ/kWh`, fmt(c.elec)],
-    ['Tiền nước', `${b.people} người × ${fmtN(b.waterPrice)} đ`, fmt(c.water)],
+    ['Tiền điện', b.new == null ? 'Chưa chốt số điện' : `Số cũ ${fmtN(b.old)} → Số mới ${fmtN(b.new)} = ${fmtN(c.kwh)} kWh × ${fmtN(b.elecPrice)} VNĐ/kWh`, fmt(c.elec)],
+    ['Tiền nước', `${b.people} người × ${fmtN(b.waterPrice)} VNĐ`, fmt(c.water)],
     ['Tiền dịch vụ', '', fmt(b.mgmt)]];
+  (b.svc || []).forEach(x => rows.push([x.name, `${fmtN(x.qty)} ${x.unit} × ${fmtN(x.price)} VNĐ`, fmt(x.amount)]));
   if (b.extra) rows.push(['Chi phí phát sinh khác', b.extraNote || '', fmt(b.extra)]);
   const H = 250 + rows.length * 66 + 120, k = 2;
   const cv = document.createElement('canvas'); cv.width = W * k; cv.height = H * k;
@@ -587,7 +601,7 @@ function viewRooms() {
             <div><span>Người ở</span><span>${roomPeople(r)} người</span></div>
             ${(() => { const t = tamtruInfo(r.id); return t.n ? `<div><span>Tạm trú</span><span class="${t.done === t.n ? 'good' : 'warn'}">${t.done}/${t.n} đã khai báo</span></div>` : ''; })()}
             ${(() => { const c = activeContract(r.id); if (!c) return '<div><span>Hợp đồng</span><span class="muted">Chưa có</span></div>'; const [t, cl] = contractState(c); return `<div><span>Hợp đồng</span><span class="${cl === 'bad' ? 'bad' : cl === 'warn' ? 'warn' : 'good'}">${t}</span></div>`; })()}
-            <div><span>Tiền dịch vụ</span><span>${fmt(r.mgmt != null ? r.mgmt : S.settings.mgmt)}</span></div>
+            <div><span>Tiền dịch vụ</span><span>${fmt(r.mgmt != null ? r.mgmt : mgmtAmt())}</span></div>
           </div>
           <div class="row" style="margin-top:10px"><button class="btn sm primary" data-act="roomDetail" data-room="${r.id}">👥 Người ở & hợp đồng</button><button class="btn sm" data-act="viewInv" data-room="${r.id}">👁 Xem hóa đơn</button><button class="btn sm" data-act="editRoom" data-room="${r.id}">Sửa</button>${(activeContract(r.id) || peopleOf(r.id).length) ? `<button class="btn sm danger" data-act="endContract" data-room="${r.id}">⏹ Kết thúc hợp đồng</button>` : ''}${(!activeContract(r.id) && !peopleOf(r.id).length) ? `<button class="btn sm primary" data-act="fillRoom" data-room="${r.id}">➕ Lấp phòng</button>` : ''}</div>
         </div>`).join('')}</div>`;
@@ -700,11 +714,11 @@ function viewSettings() {
     <div class="card"><h3 style="margin-bottom:4px">Giá mặc định</h3>
       <p class="muted" style="margin:0 0 10px">Áp dụng cho hóa đơn tạo mới. Hóa đơn cũ giữ nguyên giá đã tạo.</p>
       <div class="f">
-        <div><label>Giá điện (đ / kWh)</label><input type="number" inputmode="numeric" min="0" data-s="elec" value="${s.elec}"></div>
-        <div><label>Tiền nước (đ / người / tháng)</label><input type="number" inputmode="numeric" min="0" data-s="water" value="${s.water}"></div>
-        <div><label>Tiền dịch vụ (đ / phòng / tháng)</label><input type="number" inputmode="numeric" min="0" data-s="mgmt" value="${s.mgmt}"></div>
-        <div><label>Giá phòng mặc định (phòng thêm sau)</label><input type="number" inputmode="numeric" min="0" data-s="rent" value="${s.rent || 0}"></div>
-        <div><label>Chi phí khác (đ / phòng / tháng)</label><input type="number" inputmode="numeric" min="0" data-s="extra" value="${s.extra || 0}"></div>
+        <div><label>Giá điện (đ / kWh)</label>${moneyIn('data-s="elec"', s.elec)}</div>
+        <div><label>Tiền nước (đ / người / tháng)</label>${moneyIn('data-s="water"', s.water)}</div>
+        <div><label>Tiền dịch vụ (đ / phòng / tháng)</label>${moneyIn('data-s="mgmt"', s.mgmt)}</div>
+        <div><label>Giá phòng mặc định (phòng thêm sau)</label>${moneyIn('data-s="rent"', s.rent || 0)}</div>
+        <div><label>Chi phí khác (đ / phòng / tháng)</label>${moneyIn('data-s="extra"', s.extra || 0)}</div>
       </div></div>
     <div class="card"><h3 style="margin-bottom:4px">Sao lưu dữ liệu</h3>
       <p class="muted" style="margin:0 0 10px">${CLOUD ? 'Dữ liệu được tự động lưu lên đám mây và dùng chung trên mọi thiết bị đăng nhập. Bạn vẫn có thể xuất thêm một file sao lưu.' : 'Dữ liệu lưu trên trình duyệt của thiết bị này. Hãy xuất file để sao lưu hoặc chuyển sang máy khác.'}</p>
@@ -713,7 +727,7 @@ function viewSettings() {
       <button class="btn danger" data-act="reset">Xóa tất cả</button>` : ''}</div><div id="bkBox" style="margin-top:10px"></div></div>`;
   if (CLOUD && me && me.admin) loadAccounts();
 }
-$('#view').addEventListener('input', e => { if (e.target.dataset.h) { S.house = e.target.value; save(); return; } const k = e.target.dataset.s; if (k) { S.settings[k] = num(e.target.value) ?? 0; save(); } });
+$('#view').addEventListener('input', e => { if (e.target.dataset.h) { S.house = e.target.value; save(); return; } const k = e.target.dataset.s; if (k) { S.settings[k] = parseMoney(e.target.value); save(); } });
 $('#view').addEventListener('change', e => {
   if (e.target.id !== 'imp' || !e.target.files[0]) return;
   const rd = new FileReader();
@@ -750,7 +764,7 @@ function loadSample() {
 const norm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
 const peopleOf = rid => S.people.filter(p => p.roomId === rid && !p.moveOut);
 const personOf = id => S.people.find(p => p.id === id);
-const roomPeople = r => peopleOf(r.id).length || r.people || 0;
+const roomPeople = r => Math.max(peopleOf(r.id).length, r.people || 0);
 const contractsOf = rid => S.contracts.filter(c => c.roomId === rid).sort((a, b) => (b.start || '').localeCompare(a.start || ''));
 const activeContract = rid => contractsOf(rid).find(c => !c.ended);
 function roomTenant(r) {
@@ -953,7 +967,7 @@ function contractDialog(cid, rid) {
       <div><label>Ngày ký hợp đồng</label><input name="signed" type="date" required value="${esc(c.signed || c.start)}"></div>
       <div><label>Ngày bắt đầu</label><input name="start" type="date" required value="${esc(c.start)}"></div>
       <div><label>Ngày hết hạn (trống = không thời hạn)</label><input name="end" type="date" value="${esc(c.end)}"></div>
-      <div><label>Tiền cọc</label><input name="deposit" type="number" inputmode="numeric" min="0" value="${c.deposit || 0}"></div>
+      <div><label>Tiền cọc</label>${moneyIn('name="deposit"', c.deposit || 0)}</div>
       <div><label>Ghi chú</label><input name="note" value="${esc(c.note)}"></div>
     </div>
     <div class="row spread" style="margin-top:16px"><button type="button" class="btn" id="ccancel">Hủy</button><button class="btn primary">Lưu</button></div></form>`;
@@ -961,7 +975,7 @@ function contractDialog(cid, rid) {
   $('#ccancel').onclick = () => d.close();
   $('#cf').onsubmit = () => {
     const f = new FormData($('#cf')), o = cid ? S.contracts.find(x => x.id === cid) : {id: uid(), roomId: c.roomId, ended: ''};
-    Object.assign(o, {tenantId: f.get('tenantId'), signed: f.get('signed'), start: f.get('start'), end: f.get('end'), deposit: num(f.get('deposit')) ?? 0, note: String(f.get('note') || '').trim()});
+    Object.assign(o, {tenantId: f.get('tenantId'), signed: f.get('signed'), start: f.get('start'), end: f.get('end'), deposit: parseMoney(f.get('deposit')), note: String(f.get('note') || '').trim()});
     if (!cid) S.contracts.push(o);
     afterChange();
   };
@@ -1288,6 +1302,7 @@ function endContractDialog(rid) {
     if (c) c.ended = day;
     if (f.get('leave')) ps.forEach(p => { p.moveOut = day; });
     if (f.get('empty')) r.active = false;
+    if (f.get('leave')) r.people = 0;
     afterChange();
   };
 }
@@ -1322,18 +1337,13 @@ function newContractDialog(pre) {
       <div><label>Ngày ký hợp đồng</label><input name="signed" type="date" required value="${today()}"></div>
       <div><label>Ngày bắt đầu ở</label><input name="start" type="date" required value="${today()}"></div>
       <div><label>Ngày hết hạn (trống = không thời hạn)</label><input name="end" type="date"></div>
-      <div><label>Tiền cọc</label><input name="deposit" type="number" inputmode="numeric" min="0" value="0"></div>
+      <div><label>Tiền cọc</label>${moneyIn('name="deposit"', 0)}</div>
       <div style="grid-column:1/-1"><label>Ghi chú</label><input name="note"></div>
     </div>
-    <div style="display:flex;justify-content:space-between;align-items:center;margin:14px 0 6px"><h3 style="margin:0">4. Dịch vụ của phòng</h3><button type="button" class="btn sm" id="svEdit">✎ Chỉnh sửa dịch vụ</button></div>
-    <div id="svBox" style="border:1px solid var(--line);border-radius:14px;overflow:hidden">
-      <div class="svr"><div><div>Tiền phòng</div><b class="svv" data-n="rent" data-u="Tháng"></b><input class="sve" name="rent" type="number" inputmode="numeric" min="0" value="0"></div><span class="chip" id="svRoom"></span></div>
-      <div class="svr"><div><div>Tiền điện</div><b class="svv" data-n="elec" data-u="KWh"></b><input class="sve" name="elec" type="number" inputmode="numeric" min="0" value="${S.settings.elec}"></div><span class="chip svb">Số hiện tại: <b class="svv" data-n="startReading" data-plain="1"></b><input class="sve" name="startReading" type="number" inputmode="decimal" min="0" value="0" style="width:90px"></span></div>
-      <div class="svr"><div><div>Tiền nước (người)</div><b class="svv" data-n="water" data-u="Người"></b><input class="sve" name="water" type="number" inputmode="numeric" min="0" value="${S.settings.water}"></div><span class="chip" id="svPeople">1 Người</span></div>
-      <div class="svr"><div><div>Dịch vụ chung (rác, wifi, máy giặt…)</div><b class="svv" data-n="mgmt" data-u="Tháng"></b><input class="sve" name="mgmt" type="number" inputmode="numeric" min="0" value="${S.settings.mgmt || 0}"></div><span class="chip">1 Tháng</span></div>
-      <div class="svr"><div><div>Chi phí khác <span class="muted" id="svNote"></span></div><b class="svv" data-n="extra" data-u="Tháng"></b><input class="sve" name="extra" type="number" inputmode="numeric" min="0" value="${S.settings.extra || ''}" placeholder="Bỏ trống nếu không có"><input class="sve" name="extraNote" value="${esc(S.settings.extraNote || '')}" placeholder="Nội dung: rác, wifi, giữ xe…" style="margin-top:6px"></div><span class="chip">1 Tháng</span></div>
-    </div>
-    <style>.svr{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 14px;border-top:1px solid var(--line)}.svr:first-child{border-top:0}.svr b.svv{font-size:16px}.sve{display:none;max-width:170px;margin-top:4px}.svr .chip{white-space:nowrap;flex:none}</style>` : '<div class="muted" style="margin:10px 0">Không còn phòng trống. Hãy thêm phòng mới hoặc thanh lý hợp đồng.</div>'}
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin:14px 0 6px;flex-wrap:wrap"><h3 style="margin:0">4. Dịch vụ của phòng</h3><span class="row" style="gap:6px"><button type="button" class="btn sm" id="svEdit">✔ Xong</button><button type="button" class="btn sm primary" id="svAdd">+ Thêm dịch vụ</button></span></div>
+    <div id="svBox" style="border:1px solid var(--line);border-radius:14px;overflow:hidden"></div>
+    <div id="svRestoreBox" style="margin-top:6px"></div>
+    <style>.svr{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;padding:12px 14px;border-top:1px solid var(--line)}.svr:first-child{border-top:0}.svr .nm{min-width:0;flex:1}.svr b.pv{font-size:16px;display:block}.svr .chip{white-space:nowrap;flex:none}.mny{display:inline-flex;align-items:center;gap:6px}.mny input{max-width:150px;text-align:right}.mny b{font-size:13px}.svr input{margin-top:4px}.svr .unit{display:flex;gap:6px;align-items:center;margin-top:6px;font-size:13px}.svr .unit input{width:70px;margin:0}.svx{border:0;background:none;color:var(--bad);font-size:18px;cursor:pointer;padding:2px 4px}</style>` : '<div class="muted" style="margin:10px 0">Không còn phòng trống. Hãy thêm phòng mới hoặc thanh lý hợp đồng.</div>'}
     <div class="row spread" style="margin-top:16px"><button type="button" class="btn" id="ncc">Hủy</button>${vac.length ? '<button class="btn primary">Tạo hợp đồng</button>' : '<button type="button" class="btn primary" id="ncadd">Thêm phòng</button>'}</div></form>`;
   d.showModal();
   let dirty = false; const ask = () => !dirty || confirm('Bạn đã nhập dữ liệu. Bạn có muốn hủy thêm khách hàng / hợp đồng này không? Dữ liệu đã nhập sẽ bị xóa.');
@@ -1346,28 +1356,62 @@ function newContractDialog(pre) {
   if (!vac.length) { $('#ncadd').onclick = () => { d.close(); floorDialog(); }; return; }
   const sync = () => { const nw = !$('#ncp').value; $('#ncn').style.display = nw ? '' : 'none'; $('#ncn').querySelector('[name=name]').required = nw; };
   $('#ncp').onchange = sync; sync();
-  const F = () => $('#ncf'), vs = () => d.querySelectorAll('.svv');
-  const paint = () => { vs().forEach(e => { const v = F()[e.dataset.n].value; e.textContent = e.dataset.plain ? (v || 0) : (e.dataset.n === 'extra' && !Number(v)) ? 'Không có (bỏ trống)' : fmt(Number(v) || 0) + ' /1 ' + e.dataset.u; });
-    const n = F().extraNote.value.trim(); $('#svNote').textContent = n ? '(' + n + ')' : ''; };
-  const fillRoom = () => { const f = F(), r = roomOf(f.rid.value); if (!r) return; f.rent.value = r.rent || S.settings.rent || 0; f.startReading.value = r.startReading || 0; f.mgmt.value = r.mgmt != null ? r.mgmt : (S.settings.mgmt || 0); f.elec.value = r.elecPrice != null ? r.elecPrice : S.settings.elec; f.extra.value = (r.extra != null ? r.extra : S.settings.extra) || ''; f.extraNote.value = r.extra != null ? (r.extraNote || '') : (S.settings.extraNote || ''); $('#svRoom').textContent = 'Tầng ' + r.floor + ' · P.' + r.name; paint(); };
-  let svEdit = false; $('#svEdit').onclick = () => { svEdit = !svEdit; d.querySelectorAll('.sve').forEach(i => { i.style.display = svEdit ? 'block' : 'none'; }); d.querySelectorAll('.svb .svv').forEach(i => { i.style.display = svEdit ? 'none' : ''; }); d.querySelectorAll('#svBox .svr > div > .svv').forEach(i => { i.style.display = svEdit ? 'none' : ''; }); $('#svEdit').textContent = svEdit ? '✔ Xong' : '✎ Chỉnh sửa dịch vụ'; paint(); };
-  $('#svBox').addEventListener('input', paint);
-  $('#ncf').querySelectorAll('[name=rid]').forEach(x => x.addEventListener('change', fillRoom)); fillRoom(); $('#svEdit').click();
+  const U = S.settings.units, Q = S.settings.qty;
+  let hidden = [...S.settings.hidden], edit = true;
+  const mk = k => ({rent: {k: 'rent', name: 'Tiền phòng', price: 0}, elec: {k: 'elec', name: 'Tiền điện', price: S.settings.elec, unit: U.elec, start: 0},
+    water: {k: 'water', name: 'Tiền nước (người)', price: S.settings.water, unit: U.water, qty: 1}, mgmt: {k: 'mgmt', name: 'Dịch vụ chung (rác, wifi, máy giặt…)', price: S.settings.mgmt || 0, qty: Q.mgmt, unit: U.mgmt},
+    extra: {k: 'extra', name: 'Chi phí khác', price: S.settings.extra || 0, qty: Q.extra, unit: U.extra, note: S.settings.extraNote || ''}})[k];
+  const sv = ['rent', 'elec', 'water', 'mgmt', 'extra'].filter(k => !hidden.includes(k)).map(mk).concat((S.settings.services || []).map(x => ({k: 'c', id: x.id, name: x.name, price: x.price, qty: x.qty || 1, unit: x.unit || 'Tháng'})));
+  const roomLbl = () => { const r = roomOf($('#ncf').rid.value); return r ? 'Tầng ' + r.floor + ' · P.' + r.name : ''; };
+  const rowH = (r, i) => {
+    const del = r.k === 'rent' || r.k === 'elec' ? '' : `<button type="button" class="svx" data-sx="${i}" title="Xóa dịch vụ này">🗑</button>`;
+    const nm = r.k === 'c' ? esc(r.name || '(chưa đặt tên)') : esc(r.name) + (r.k === 'extra' && r.note ? ` (${esc(r.note)})` : '');
+    if (!edit) {
+      const price = `${moneyStr(r.price) || 0} VNĐ` + (r.k === 'rent' ? '' : r.k === 'elec' ? ' /1 ' + esc(r.unit) : ` /${r.k === 'water' ? 1 : r.qty || 1} ${esc(r.unit)}`);
+      const chip = r.k === 'rent' ? roomLbl() : r.k === 'elec' ? 'Số hiện tại: <b>' + (r.start || 0) + '</b>' : r.k === 'water' ? (r.qty || 1) + ' ' + esc(r.unit) : (r.qty || 1) + ' ' + esc(r.unit);
+      return `<div class="svr"><div class="nm"><div>${nm}</div><b class="pv">${price}</b></div><span class="chip">${chip}</span></div>`;
+    }
+    const nameIn = r.k === 'c' ? `<input data-i="${i}" data-p="name" value="${esc(r.name)}" placeholder="Tên dịch vụ (VD: Giữ xe, Wifi…)">` : `<div>${esc(r.name)}</div>`;
+    const noteIn = r.k === 'extra' ? `<input data-i="${i}" data-p="note" value="${esc(r.note)}" placeholder="Nội dung: rác, wifi, giữ xe…">` : '';
+    let right = '', unit = '';
+    if (r.k === 'rent') right = `<span class="chip">${roomLbl()}</span>`;
+    else if (r.k === 'elec') { right = `<span class="chip">Số hiện tại <input type="number" inputmode="decimal" min="0" data-i="${i}" data-p="start" value="${r.start || 0}" style="width:80px"></span>`; unit = `<div class="unit">/ 1 <input data-i="${i}" data-p="unit" value="${esc(r.unit)}"></div>`; }
+    else if (r.k === 'water') unit = `<div class="unit">Số người: <input type="number" inputmode="numeric" min="0" data-i="${i}" data-p="qty" value="${r.qty ?? 1}"> <input data-i="${i}" data-p="unit" value="${esc(r.unit)}"></div>`;
+    else unit = `<div class="unit">/ <input type="number" inputmode="decimal" min="0" step="any" data-i="${i}" data-p="qty" value="${r.qty ?? 1}"> <input data-i="${i}" data-p="unit" value="${esc(r.unit)}"></div>`;
+    return `<div class="svr"><div class="nm">${nameIn}${noteIn}${moneyIn(`data-i="${i}" data-p="price" style="margin-top:6px"`, r.price)}${unit}</div><span style="display:flex;flex-direction:column;align-items:flex-end;gap:6px">${right}${del}</span></div>`;
+  };
+  const draw = () => {
+    $('#svBox').innerHTML = sv.length ? sv.map(rowH).join('') : '<div class="muted" style="padding:14px">Chưa có dịch vụ. Bấm "+ Thêm dịch vụ".</div>';
+    $('#svEdit').textContent = edit ? '✔ Xong' : '✎ Chỉnh sửa dịch vụ';
+    $('#svRestoreBox').innerHTML = hidden.length ? '<button type="button" class="btn sm" id="svRes">↺ Khôi phục dịch vụ đã xóa</button>' : '';
+    const rs = $('#svRes'); if (rs) rs.onclick = () => { hidden.forEach(k => sv.splice(Math.min(sv.length, 5), 0, mk(k))); hidden = []; draw(); };
+  };
+  const fillRoom = () => { const f = $('#ncf'), r = roomOf(f.rid.value); if (!r) return; const rent = sv.find(x => x.k === 'rent'), el = sv.find(x => x.k === 'elec'), w = sv.find(x => x.k === 'water');
+    if (rent) rent.price = r.rent || S.settings.rent || 0; if (el) el.start = r.startReading || 0; if (w) w.qty = Math.max(1, r.people || 1); draw(); };
+  $('#svBox').addEventListener('input', e => { const t = e.target, i = t.dataset.i; if (i == null) return; const r = sv[Number(i)], p = t.dataset.p; if (!r) return; r[p] = p === 'price' ? parseMoney(t.value) : (p === 'qty' || p === 'start') ? (t.value === '' ? '' : Number(t.value)) : t.value; });
+  $('#svBox').addEventListener('click', e => { const x = e.target.closest('[data-sx]'); if (!x) return; const i = Number(x.dataset.sx), r = sv[i]; if (!r) return; if (r.k !== 'c' && !hidden.includes(r.k)) hidden.push(r.k); sv.splice(i, 1); draw(); });
+  $('#svEdit').onclick = () => { edit = !edit; draw(); };
+  $('#svAdd').onclick = () => { sv.push({k: 'c', id: uid(), name: '', price: 0, qty: 1, unit: 'Tháng'}); edit = true; draw(); const ins = $('#svBox').querySelectorAll('[data-p=name]'); if (ins.length) ins[ins.length - 1].focus(); };
+  $('#ncf').querySelectorAll('[name=rid]').forEach(x => x.addEventListener('change', fillRoom)); fillRoom();
   d.querySelectorAll('[data-rf]').forEach(bt => { bt.onclick = () => { d.querySelectorAll('[data-rf]').forEach(x => x.classList.toggle('primary', x === bt)); d.querySelectorAll('#ncl [data-st]').forEach(l => { l.style.display = bt.dataset.rf === 'all' || l.dataset.st === bt.dataset.rf ? 'flex' : 'none'; }); }; });
   $('#ncf').onsubmit = () => {
     const f = new FormData($('#ncf')), g = k => String(f.get(k) || '').trim(), rid = f.get('rid'), r = roomOf(rid); if (!r) return;
     let p = f.get('pid') ? personOf(f.get('pid')) : null;
     if (!p) { p = {id: uid()}; Object.assign(p, {name: g('name'), phone: g('phone'), cccd: g('cccd'), dob: g('dob'), hometown: g('hometown'), plate: g('plate'), tamtru: g('tamtru'), tamtruDate: g('tamtruDate'), note: '', moveOut: ''}); S.people.push(p); }
     Object.assign(p, {roomId: rid, moveIn: g('start') || today(), moveOut: ''});
-    S.contracts.push({id: uid(), roomId: rid, tenantId: p.id, signed: g('signed'), start: g('start'), end: g('end'), deposit: num(f.get('deposit')) ?? 0, note: g('note'), ended: ''});
+    S.contracts.push({id: uid(), roomId: rid, tenantId: p.id, signed: g('signed'), start: g('start'), end: g('end'), deposit: parseMoney(f.get('deposit')), note: g('note'), ended: ''});
     r.active = true;
-    const rent = num(f.get('rent')) ?? 0, elec = num(f.get('elec')) ?? S.settings.elec, mgmt = num(f.get('mgmt')) ?? 0, extra = num(f.get('extra')) ?? 0, note = g('extraNote');
-    r.startReading = num(f.get('startReading')) ?? 0;
-    const m = curMonth(), upd = (rm, b) => { if (!b || b.paid) return; b.rent = rm.rent || 0; b.elecPrice = rm.elecPrice != null ? rm.elecPrice : S.settings.elec; b.mgmt = rm.mgmt != null ? rm.mgmt : S.settings.mgmt; b.extra = rm.extra != null ? rm.extra : (S.settings.extra || 0); b.extraNote = rm.extra != null ? (rm.extraNote || '') : (S.settings.extraNote || ''); b.waterPrice = S.settings.water; if (b.new == null && prevReading(rm.id, m) == null) b.old = rm.startReading || 0; };
-    const water = num(f.get('water')) ?? S.settings.water;
-    Object.assign(S.settings, {rent, elec, water, mgmt, extra, extraNote: note});
+    const g1 = k => sv.find(x => x.k === k), has = k => !!g1(k);
+    const rent = has('rent') ? g1('rent').price : 0, elec = has('elec') ? g1('elec').price : S.settings.elec;
+    r.startReading = has('elec') ? (Number(g1('elec').start) || 0) : 0;
+    const m = curMonth(), upd = (rm, b) => { if (!b || b.paid) return; b.rent = rm.rent || 0; b.elecPrice = rm.elecPrice != null ? rm.elecPrice : S.settings.elec; b.mgmt = rm.mgmt != null ? rm.mgmt : mgmtAmt(); b.extra = rm.extra != null ? rm.extra : extraAmt(); b.extraNote = rm.extra != null ? (rm.extraNote || '') : (S.settings.extraNote || ''); b.waterPrice = S.settings.water; b.svc = svcSnap(); if (b.new == null && prevReading(rm.id, m) == null) b.old = rm.startReading || 0; };
+    const st = S.settings;
+    Object.assign(st, {rent, elec, water: has('water') ? g1('water').price : 0, mgmt: has('mgmt') ? g1('mgmt').price : 0, extra: has('extra') ? g1('extra').price : 0, extraNote: has('extra') ? (g1('extra').note || '').trim() : '', hidden: [...hidden]});
+    st.units = {elec: has('elec') ? (g1('elec').unit || 'KWh') : U.elec, water: has('water') ? (g1('water').unit || 'Người') : U.water, mgmt: has('mgmt') ? (g1('mgmt').unit || 'Tháng') : U.mgmt, extra: has('extra') ? (g1('extra').unit || 'Tháng') : U.extra};
+    st.qty = {mgmt: has('mgmt') ? (Number(g1('mgmt').qty) || 1) : 1, extra: has('extra') ? (Number(g1('extra').qty) || 1) : 1};
+    st.services = sv.filter(x => x.k === 'c' && x.name.trim()).map(x => ({id: x.id, name: x.name.trim(), price: x.price || 0, qty: Number(x.qty) || 1, unit: (x.unit || '').trim() || 'Tháng'}));
     S.rooms.forEach(x => { x.mgmt = null; x.elecPrice = null; x.extra = null; x.extraNote = ''; });
-    r.rent = rent;
+    r.rent = rent; if (has('water')) r.people = Math.max(0, Number(g1('water').qty) || 0);
     S.rooms.forEach(x => upd(x, (S.bills[m] || {})[x.id]));
     afterChange();
   };
@@ -1465,9 +1509,9 @@ function viewGroupRooms() {
 function viewGroupMoney() {
   const m = ui.hm, bs = monthBills(m), y = m.slice(0, 4);
   const T = {rent: 0, elec: 0, water: 0, svc: 0, extra: 0, kwh: 0, total: 0, paid: 0};
-  bs.forEach(b => { const c = calc(b); T.rent += b.rent || 0; T.elec += c.elec; T.water += c.water; T.svc += b.mgmt || 0; T.extra += b.extra || 0; T.kwh += c.kwh; T.total += c.total; if (b.paid) T.paid += c.total; });
+  bs.forEach(b => { const c = calc(b); T.rent += b.rent || 0; T.elec += c.elec; T.water += c.water; T.svc += (b.mgmt || 0) + c.svc; T.extra += b.extra || 0; T.kwh += c.kwh; T.total += c.total; if (b.paid) T.paid += c.total; });
   let yearPaid = 0, allPaid = 0, yearSvc = 0;
-  Object.entries(S.bills).forEach(([mm, v]) => Object.values(v).forEach(b => { const c = calc(b); if (b.paid) { allPaid += c.total; if (mm.slice(0, 4) === y) yearPaid += c.total; } if (mm.slice(0, 4) === y) yearSvc += b.mgmt || 0; }));
+  Object.entries(S.bills).forEach(([mm, v]) => Object.values(v).forEach(b => { const c = calc(b); if (b.paid) { allPaid += c.total; if (mm.slice(0, 4) === y) yearPaid += c.total; } if (mm.slice(0, 4) === y) yearSvc += (b.mgmt || 0) + c.svc; }));
   $('#view').innerHTML = groupHead('💰 Thu tiền', 'Cả nhà trọ') + `
     <div class="monthbar"><button class="btn" data-act="hmPrev">‹</button><input type="month" id="hmIn" value="${m}"><button class="btn" data-act="hmNext">›</button></div>
     <div class="grid stats">
