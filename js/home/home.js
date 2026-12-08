@@ -47,7 +47,7 @@ function viewHome() {
       ${tile('userplus', 'Thêm khách', 'addPerson')}
       ${tile('building', 'Thêm tầng / phòng', 'floorDlg')}
       ${tile('docx', 'Thanh lý hợp đồng', 'liquidate', '', expiring)}
-      ${tile('wallet', 'Hóa đơn nhập số: điện, nước, dịch vụ', 'goTab', 'data-tab="bills"', Math.max(0, bs.length - bs.filter(isLocked).length))}
+      ${tile('wallet', 'Chốt số: điện, nước, dịch vụ', 'goTab', 'data-tab="bills"', Math.max(0, bs.length - bs.filter(isLocked).length))}
     </div>
     <h3 class="sec">Menu quản lý nhanh</h3><p class="secsub">Một số lối tắt để truy cập nhanh</p>
     <div class="tg">
@@ -163,7 +163,7 @@ function viewGroupMoney() {
     ${bs.length ? `<div class="card scroll"><table><tr><th>Phòng</th><th>Tiền phòng</th><th>Điện (kWh)</th><th>Tiền điện</th><th>Người</th><th>Tiền nước</th><th>Dịch vụ</th><th>Phát sinh</th><th>Tổng</th><th>Thu</th></tr>
       ${bs.map(b => { const c = calc(b); return `<tr><td>T${floorOf(b)} · ${esc(b.roomName)}</td><td>${fmt(b.rent)}</td><td>${b.new == null ? '—' : fmtN(c.kwh)}</td><td>${fmt(c.elec)}</td><td>${b.people}</td><td>${fmt(c.water)}</td><td>${fmt(b.mgmt)}</td><td>${b.extra ? fmt(b.extra) : '—'}</td><td><b>${fmt(c.total)}</b></td><td class="${b.paid ? 'good' : 'warn'}">${b.paid ? '✓ ' + (b.paidAt ? fmtDate(b.paidAt) : '') : 'Chưa'}</td></tr>`; }).join('')}
       <tr><td><b>Tổng</b></td><td>${fmt(T.rent)}</td><td>${fmtN(T.kwh)}</td><td>${fmt(T.elec)}</td><td></td><td>${fmt(T.water)}</td><td>${fmt(T.svc)}</td><td>${fmt(T.extra)}</td><td><b>${fmt(T.total)}</b></td><td class="good">${fmt(T.paid)}</td></tr></table></div>`
-      : '<div class="card empty">Chưa có hóa đơn tháng này. Vào tab Hóa đơn để tạo.</div>'}`;
+      : '<div class="card empty">Chưa có hóa đơn tháng này. Vào tab Chốt số để tạo.</div>'}`;
 }
 
 

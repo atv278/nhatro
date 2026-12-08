@@ -50,7 +50,7 @@ async function bulkInvoiceDialog() {
   paint();
 }
 function showInvoice(b, fromList) {
-  if (!isLocked(b)) { alert('Phòng ' + b.roomName + ' chưa chốt số. Vào tab Hóa đơn, nhập số điện mới rồi bấm "Chốt số" thì mới xem được hóa đơn.'); return; }
+  if (!isLocked(b)) { alert('Phòng ' + b.roomName + ' chưa chốt số. Vào tab Chốt số, nhập số điện mới rồi bấm "Chốt số" thì mới xem được hóa đơn.'); return; }
   const d = $('#dlg'); inv = {blob: null, url: null, b};
   d.innerHTML = `<h2 style="margin-bottom:10px">Hóa đơn phòng ${esc(b.roomName)}</h2>
     <img id="invImg" alt="Hóa đơn" style="width:100%;border:1px solid var(--line);border-radius:10px;background:#fff">

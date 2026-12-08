@@ -15,8 +15,9 @@ function viewBills() {
     ${S.rooms.length === 0 ? `<div class="card empty">Chưa có phòng nào.<br><br><button class="btn primary" data-act="goRooms">Thêm phòng</button></div>` : `
     <div id="sum"></div>
     ${missing ? `<div class="card muted">${missing} phòng chưa có hóa đơn ${monthLabel(m)} (kể cả phòng quá hạn hợp đồng chưa thanh lý).</div>` : ''}
-    <div id="cards">${floorGroups(monthBills(m))}</div>
-    ${!monthBills(m).length && !missing ? `<div class="card empty">Chưa có hóa đơn.</div>` : ''}`}
+    <div id="cards">${floorGroups(monthBills(m).filter(b => !isLocked(b)))}</div>
+    ${monthBills(m).length && monthBills(m).every(isLocked) && !missing ? `<div class="card empty">✔ Tất cả phòng đã chốt số ${monthLabel(m)}. Xem ở tab Danh sách hóa đơn.</div>` : ''}
+    ${!monthBills(m).length && !missing ? `<div class="card empty">Chưa có phòng nào cần chốt số.</div>` : ''}`}
   `;
   updateSummary();
 }
@@ -63,7 +64,7 @@ function billCard(b) {
     </div>
     <div class="row spread" style="margin-top:10px">
       ${lk ? `<button class="btn sm" data-act="unlockBill" data-room="${id}">🔓 Mở chốt</button>` : `<button class="btn sm danger" data-act="delBill" data-room="${id}">Xóa hóa đơn này</button>`}
-      ${lk ? `<span class="muted" style="font-size:12.5px">Đã chốt, xem ở tab Hóa đơn</span>` : `<button class="btn sm primary" data-act="lockBill" data-room="${id}">🔒 Chốt số</button>`}
+      ${lk ? `<span class="muted" style="font-size:12.5px">Đã chốt</span>` : `<button class="btn sm primary" data-act="lockBill" data-room="${id}">🔒 Chốt số</button>`}
     </div>
   </div>`;
 }
@@ -153,14 +154,14 @@ $('#view').addEventListener('click', e => {
   else if (act === 'create') { createBills(ui.month); viewBills(); }
   else if (act === 'delBill') { if (confirm('Xóa hóa đơn phòng này của ' + monthLabel(ui.month) + '?')) { delete S.bills[ui.month][rid]; save(); viewBills(); } }
   else if (act === 'lockBill' || act === 'unlockBill') {
-    const b = S.bills[ui.month][rid], card = a.closest('.card[data-room]');
+    const bm = a.dataset.m || ui.month, b = (S.bills[bm] || {})[rid]; if (!b) return;
     if (act === 'lockBill') {
       if (b.new == null) { alert('Hãy nhập số điện mới trước khi chốt số.'); return; }
       if (calc(b).bad) { alert('Số điện mới đang nhỏ hơn số cũ. Hãy kiểm tra lại trước khi chốt.'); return; }
       { const rm = roomOf(b.roomId), w = rm ? roomTenant(rm) : null; if (w && w.name) { b.tenant = w.name; b.phone = w.phone; } }
-      b.locked = true; b.lockedAt = today(); carryReading(ui.month, b);
+      b.locked = true; b.lockedAt = today(); carryReading(bm, b);
     } else { if (b.paid && !confirm('Phòng này đã thu tiền. Vẫn mở chốt để sửa?')) return; b.locked = false; }
-    save(); card.outerHTML = billCard(b); updateSummary();
+    save(); const y = window.scrollY; repaintBills(); window.scrollTo(0, y);
   }
   else if (act === 'readings') readingsDialog();
 });

@@ -5,7 +5,7 @@ function viewInvoices() {
     <div class="monthbar"><button class="btn" data-act="prev">‹</button><input type="month" id="monthIn" value="${m}"><button class="btn" data-act="next">›</button></div>
     ${bs.length ? `<button class="btn primary" data-act="capAll" style="width:100%;margin-bottom:8px">📦 Chụp & lưu tất cả ${bs.length} hóa đơn (1 file ZIP)</button>
       <button class="btn" data-act="shareAll" style="width:100%;margin-bottom:10px">📷 Chụp & chia sẻ tất cả (iPhone: Lưu vào Ảnh)</button>` : ''}
-    ${pend ? `<div class="card muted">${pend} phòng chưa chốt số nên chưa có hóa đơn. Vào <b>Hóa đơn nhập số</b> ở Trang chủ để nhập số điện và chốt.</div>` : ''}
+    ${pend ? `<div class="card muted">${pend} phòng chưa chốt số nên chưa có hóa đơn. Vào tab <b>Chốt số</b> để nhập số điện và chốt.</div>` : ''}
     ${bs.length ? [...new Set(bs.map(floorOf))].map(f => `<h3 class="floorh">${floorLbl(f)}</h3><div class="cards">${bs.filter(b => floorOf(b) === f).map(b => invCard(b, m)).join('')}</div>`).join('') : `<div class="card empty">Không có hóa đơn nào đang chờ thu tiền trong ${monthLabel(m)}.</div>`}`;
 }
 function invCard(b, m = ui.month) {
@@ -22,6 +22,7 @@ function invCard(b, m = ui.month) {
       ${b.extra ? row('Chi phí phát sinh' + (b.extraNote ? ': ' + esc(b.extraNote) : ''), fmt(b.extra)) : ''}
     </div>
     <button class="btn sm primary" style="margin-top:10px" data-act="capRoom" data-room="${b.roomId}" data-m="${m}">📷 Chụp ảnh hóa đơn</button>
+    ${b.paid ? '' : `<button class="btn sm" style="margin-top:10px" data-act="unlockBill" data-room="${b.roomId}" data-m="${m}">🔓 Mở chốt</button> `}
     ${b.paid ? `<button class="btn sm" style="margin-top:10px" data-act="unpayBill" data-room="${b.roomId}" data-m="${m}">↩ Hủy thu</button>` : `<button class="btn sm" style="margin-top:10px;background:#16a34a;color:#fff;border-color:#16a34a;font-weight:700" data-act="payBill" data-room="${b.roomId}" data-m="${m}">💵 Thu tiền</button>`}
   </div>`;
 }

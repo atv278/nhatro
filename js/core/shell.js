@@ -22,7 +22,7 @@ const IC = {
   logout: svgi('<path d="M10 4H6a2 2 0 00-2 2v12a2 2 0 002 2h4"/><path d="M14 8l4 4-4 4M18 12H9"/>'),
   coin: svgi('<circle cx="12" cy="12" r="8"/><path d="M12 7.5v9M9.5 10c0-1 1-1.7 2.5-1.7s2.5.7 2.5 1.7-1 1.4-2.5 1.7S9.5 13 9.5 14s1 1.7 2.5 1.7 2.5-.7 2.5-1.7"/>')
 };
-const TABS = [['home', IC.home, 'Trang chủ'], ['rooms', IC.door, 'Phòng'], ['people', IC.users, 'Khách'], ['bills', IC.gauge, 'Nhập số'], ['invoices', IC.receipt, 'Hóa đơn'], ['paid', IC.coin, 'Đã thu'], ['menu', IC.menu, 'Menu']];
+const TABS = [['home', IC.home, 'Trang chủ'], ['rooms', IC.door, 'Phòng'], ['people', IC.users, 'Khách'], ['bills', IC.gauge, 'Chốt số'], ['invoices', IC.receipt, 'DS hóa đơn'], ['paid', IC.coin, 'Đã thu'], ['menu', IC.menu, 'Menu']];
 function renderNav() {
   $('#nav').innerHTML = TABS.map(([k, ic, l]) => `<button class="${ui.tab === k || (k === 'menu' && ['revenue', 'settings'].includes(ui.tab)) ? 'on' : ''}" data-tab="${k}"><span class="ic">${ic}</span>${l}</button>`).join('');
 }
@@ -35,7 +35,7 @@ function render() {
   const bb = $('#backBtn'); if (bb) bb.hidden = ui.tab === 'home' && !ui.group;
   const hb = $('#hback'); if (hb) hb.hidden = ui.tab === 'home' && !ui.group;
   renderNav();
-  $('#title').textContent = ui.tab === 'home' ? (S.house || 'Nhà trọ') : (TABS.find(x => x[0] === ui.tab) || [0, 0, {revenue: 'Doanh thu', settings: 'Cài đặt'}[ui.tab]])[2];
+  $('#title').textContent = ui.tab === 'home' ? (S.house || 'Nhà trọ') : (({invoices: [0, 0, 'Danh sách hóa đơn']}[ui.tab]) || TABS.find(x => x[0] === ui.tab) || [0, 0, {revenue: 'Doanh thu', settings: 'Cài đặt'}[ui.tab]])[2];
   paintWho();
   if (CLOUD && !cloudReady) return;
   ({home: viewHome, menu: viewMenu, bills: viewBills, invoices: viewInvoices, paid: viewPaid, rooms: viewRooms, people: viewPeople, revenue: viewRevenue, settings: viewSettings})[ui.tab]();
