@@ -229,6 +229,15 @@ function calc(b) {
   return {kwh, elec, water, svc, total, bad: hasNew && b.new < (b.old || 0)};
 }
 function monthBills(m) { return Object.values(S.bills[m] || {}).sort((a, b) => (floorOf(a) - floorOf(b)) || nat(a.roomName, b.roomName)); }
+function carryReading(month, b) { // số mới của tháng này thành số cũ của tháng kế tiếp (nếu đã lập phiếu), tháng trước giữ nguyên
+  if (b.new == null) return;
+  const nm = Object.keys(S.bills).filter(m => m > month && S.bills[m][b.roomId]).sort()[0];
+  const nb = nm && S.bills[nm][b.roomId]; if (nb && !nb.paid) nb.old = b.new;
+}
+function prevBillOf(roomId, month) {
+  const ms = Object.keys(S.bills).filter(m => m < month && S.bills[m][roomId]).sort();
+  return ms.length ? {m: ms[ms.length - 1], b: S.bills[ms[ms.length - 1]][roomId]} : null;
+}
 function prevReading(roomId, month) {
   const ms = Object.keys(S.bills).filter(m => m < month && S.bills[m][roomId]).sort();
   if (!ms.length) return null;
@@ -238,9 +247,9 @@ function prevReading(roomId, month) {
 const mgmtAmt = () => (S.settings.mgmt || 0) * (S.settings.qty.mgmt || 1);
 const extraAmt = () => (S.settings.extra || 0) * (S.settings.qty.extra || 1);
 const svcSnap = () => (S.settings.services || []).filter(x => x.name).map(x => ({name: x.name, price: x.price || 0, qty: x.qty || 1, unit: x.unit || '', amount: (x.price || 0) * (x.qty || 1)}));
-function createBills(month) {
+function createBills(month, only) {
   S.bills[month] = S.bills[month] || {};
-  S.rooms.filter(r => r.active).forEach(r => {
+  S.rooms.filter(r => r.active && (!only || r.id === only)).forEach(r => {
     if (S.bills[month][r.id]) return;
     const old = prevReading(r.id, month);
     S.bills[month][r.id] = {
@@ -332,6 +341,7 @@ function billCard(b) {
       <div><label>Số điện mới</label><input type="number" inputmode="decimal" min="0" data-f="new" value="${b.new ?? ''}" placeholder="chốt số"></div>
       <div><label>Số người</label><input type="number" inputmode="numeric" min="0" data-f="people" value="${b.people ?? 0}"></div>
     </div>
+    ${(() => { const pv = prevBillOf(id, ui.month); return pv ? `<div class="muted" style="font-size:12.5px;margin:4px 0 0">Tháng trước (${monthLabel(pv.m)}): số cũ ${fmtN(pv.b.old)} → số mới ${pv.b.new == null ? '—' : fmtN(pv.b.new)}</div>` : ''; })()}
     <div class="lines">
       <div><span>Tiền phòng</span><span data-out="rent"></span></div>
       <div><span data-out="elecLbl"></span><span data-out="elec"></span></div>
@@ -407,7 +417,7 @@ $('#view').addEventListener('input', e => {
   if (f === 'paid') { b.paid = t.checked; b.paidAt = t.checked ? (b.paidAt || today()) : null; }
   else if (f === 'paidAt') b.paidAt = t.value || null;
   else if (f === 'extraNote' || f === 'tenant' || f === 'phone') b[f] = t.value;
-  else if (f === 'new') b.new = num(t.value);
+  else if (f === 'new') { b.new = num(t.value); carryReading(ui.month, b); }
   else b[f] = num(t.value) ?? 0;
   save(); updateSummary();
 });
@@ -445,7 +455,7 @@ $('#view').addEventListener('click', e => {
   else if (act === 'hmNext') { ui.hm = shiftMonth(ui.hm, 1); render(); }
   else if (act === 'newContract') newContractDialog();
   else if (act === 'liquidate') { ui.liq = true; ui.tab = 'rooms'; ui.group = ''; render(); window.scrollTo(0, 0); }
-  else if (act === 'mkBills') { createBills(curMonth()); ui.month = curMonth(); ui.tab = 'bills'; render(); window.scrollTo(0, 0); }
+  else if (act === 'mkBills') { ui.month = curMonth(); bulkInvoiceDialog(); }
   else if (act === 'readings') readingsDialog();
   else if (act === 'acct') acctDialog();
   else if (act === 'alertGo') { const al = alertsCache[Number(a.dataset.i)]; if (al) al.go(); }
@@ -530,32 +540,49 @@ function makeZip(files) { // files: [{name, data:Uint8Array}] — lưu không n�
   return new Blob([...parts, ...cen, new Uint8Array(e.buffer)], {type: 'application/zip'});
 }
 async function bulkInvoiceDialog() {
-  const m = ui.month, bs = monthBills(m), d = $('#dlg2');
-  d.innerHTML = `<div class="row spread" style="margin-bottom:8px"><h2>Ảnh hóa đơn ${monthLabel(m)}</h2><button class="btn sm" id="bic">Đóng</button></div>
-    ${bs.length ? `<button class="btn primary" id="biAll" style="width:100%">📦 Lưu tất cả ${bs.length} hóa đơn (1 file ZIP)</button>
-    <button class="btn" id="biShare" style="width:100%;margin-top:8px">📷 Chia sẻ tất cả ảnh (iPhone: Lưu vào Ảnh)</button>
-    <p class="muted" style="font-size:12.5px;margin:6px 0 10px">File ZIP chứa đủ ${bs.length} ảnh PNG, mỗi phòng một ảnh; giải nén là xem được. Trên iPhone nên dùng nút "Chia sẻ" rồi chọn "Lưu N hình ảnh".</p>
-    ${bs.map(b => `<div class="row spread person"><span><b>${floorLbl(floorOf(b))} · P${esc(b.roomName)}</b> <span class="muted">${esc(b.tenant || '—')}${b.phone ? ' · ' + esc(b.phone) : ' · chưa có SĐT'}</span></span>
-      <span class="row"><button class="btn sm" data-bv="${b.roomId}">Xem</button><button class="btn sm" data-bz="${b.roomId}">Zalo</button></span></div>`).join('')}
-    <p class="muted" style="font-size:12.5px;margin-top:8px">Nút Zalo mở khung chat Zalo theo số điện thoại người thuê và sao chép sẵn ảnh hóa đơn; bạn chỉ cần dán và gửi (Zalo không cho ứng dụng web tự gửi tin).</p>` : '<div class="muted">Tháng này chưa có hóa đơn. Hãy tạo hóa đơn trước.</div>'}`;
-  d.showModal();
-  $('#bic').onclick = () => d.close();
-  d.querySelectorAll('[data-bv]').forEach(x => { x.onclick = () => showInvoice(S.bills[m][x.dataset.bv], true); });
-  d.querySelectorAll('[data-bz]').forEach(x => { x.onclick = () => sendZalo(S.bills[m][x.dataset.bz]); });
-  const all = $('#biAll'); if (!all) return;
-  const mk = async btn => { const t = btn.textContent; btn.disabled = true; btn.textContent = 'Đang tạo ảnh…'; const out = []; for (const b of bs) { const blob = await billBlob(b); out.push({b, blob}); } return {out, done: () => { btn.disabled = false; btn.textContent = t; }}; };
-  all.onclick = async () => {
-    const {out, done} = await mk(all);
-    const files = [];
-    for (const {b, blob} of out) files.push({name: `hoadon-${ui.month}-tang${floorOf(b)}-P${String(b.roomName).replace(/[^\p{L}\p{N}]+/gu, '-')}.png`, data: new Uint8Array(await blob.arrayBuffer())});
-    saveBlob(makeZip(files), `hoadon-${ui.month}.zip`); done();
+  const d = $('#dlg2'); let opened = false;
+  const paint = () => {
+    const m = ui.month, bs = monthBills(m), rooms = [...S.rooms].filter(r => r.active || (S.bills[m] || {})[r.id]).sort((a, b) => (a.floor - b.floor) || nat(a.name, b.name));
+    const missing = rooms.filter(r => r.active && !(S.bills[m] || {})[r.id]).length;
+    d.innerHTML = `<div class="row spread" style="margin-bottom:8px"><h2>Lập phiếu thu</h2><button class="btn sm" id="bic">Đóng</button></div>
+      <div class="monthbar" style="margin-bottom:8px"><button type="button" class="btn" id="bm1">‹</button><input type="month" id="bmi" value="${m}"><button type="button" class="btn" id="bm2">›</button></div>
+      <div class="muted" style="margin-bottom:8px">${bs.length} phiếu đã lập · ${missing} phòng đang thuê chưa lập</div>
+      ${missing ? `<button class="btn primary" id="biMk" style="width:100%;margin-bottom:8px">➕ Lập phiếu cho tất cả ${missing} phòng chưa có</button>` : ''}
+      ${bs.length ? `<button class="btn" id="biAll" style="width:100%">📦 Chụp & lưu tất cả ${bs.length} phiếu (1 file ZIP)</button>
+      <button class="btn" id="biShare" style="width:100%;margin-top:8px">📷 Chụp & chia sẻ tất cả (iPhone: Lưu vào Ảnh)</button>` : ''}
+      <div style="margin-top:10px">${rooms.map(r => { const b = (S.bills[m] || {})[r.id]; return `<div class="person" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><span><b>${floorLbl(r.floor)} · P${esc(r.name)}</b><br><span class="muted" style="font-size:13px">${b ? esc(b.tenant || '—') + (b.phone ? ' · ' + esc(b.phone) : '') + ' · ' + fmt(calc(b).total) : 'Chưa lập phiếu'}</span></span>
+        <span class="row" style="gap:6px">${b ? `<button class="btn sm" data-bv="${r.id}">Xem</button><button class="btn sm primary" data-bp="${r.id}">📷 Chụp ảnh</button><button class="btn sm" data-bz="${r.id}">Zalo</button>` : `<button class="btn sm primary" data-bn="${r.id}">Lập phiếu</button>`}</span></div>`; }).join('') || '<div class="muted">Chưa có phòng đang thuê.</div>'}</div>
+      <p class="muted" style="font-size:12.5px;margin-top:8px">Khi lập phiếu, số điện cũ lấy từ số mới của tháng trước; số của các tháng trước được giữ nguyên. "📷 Chụp ảnh" lưu ảnh hóa đơn của một phòng; Zalo mở chat theo số điện thoại và sao chép sẵn ảnh để bạn dán và gửi.</p>`;
+    if (!opened) { opened = true; d.showModal(); }
+    else { const old = d.querySelector('.dbk'); if (old) old.remove(); }
+    $('#bic').onclick = () => d.close();
+    $('#bm1').onclick = () => { ui.month = shiftMonth(ui.month, -1); paint(); }; $('#bm2').onclick = () => { ui.month = shiftMonth(ui.month, 1); paint(); };
+    $('#bmi').onchange = e => { if (e.target.value) { ui.month = e.target.value; paint(); } };
+    const mkAll = $('#biMk'); if (mkAll) mkAll.onclick = () => { createBills(m); paint(); };
+    d.querySelectorAll('[data-bn]').forEach(x => { x.onclick = () => { createBills(m, x.dataset.bn); paint(); }; });
+    d.querySelectorAll('[data-bv]').forEach(x => { x.onclick = () => showInvoice(S.bills[m][x.dataset.bv], true); });
+    d.querySelectorAll('[data-bz]').forEach(x => { x.onclick = () => sendZalo(S.bills[m][x.dataset.bz]); });
+    d.querySelectorAll('[data-bp]').forEach(x => { x.onclick = async () => {
+      const b = S.bills[m][x.dataset.bp], blob = await billBlob(b), f = billFile(b, blob);
+      try { if (navigator.canShare && navigator.canShare({files: [f]})) { await navigator.share({files: [f], title: 'Hóa đơn phòng ' + b.roomName}); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
+      saveBlob(blob, f.name);
+    }; });
+    const all = $('#biAll'); if (!all) return;
+    const mk = async btn => { const t = btn.textContent; btn.disabled = true; btn.textContent = 'Đang tạo ảnh…'; const out = []; for (const b of bs) { const blob = await billBlob(b); out.push({b, blob}); } return {out, done: () => { btn.disabled = false; btn.textContent = t; }}; };
+    all.onclick = async () => {
+      const {out, done} = await mk(all);
+      const files = [];
+      for (const {b, blob} of out) files.push({name: `hoadon-${ui.month}-tang${floorOf(b)}-P${String(b.roomName).replace(/[^\p{L}\p{N}]+/gu, '-')}.png`, data: new Uint8Array(await blob.arrayBuffer())});
+      saveBlob(makeZip(files), `hoadon-${ui.month}.zip`); done();
+    };
+    $('#biShare').onclick = async () => {
+      const btn = $('#biShare'), {out, done} = await mk(btn);
+      const files = out.map(({b, blob}) => billFile(b, blob));
+      try { if (navigator.canShare && navigator.canShare({files})) await navigator.share({files, title: 'Hóa đơn ' + monthLabel(m)}); else alert('Thiết bị này không hỗ trợ chia sẻ nhiều ảnh. Hãy dùng nút ZIP.'); } catch (e) {}
+      done();
+    };
   };
-  $('#biShare').onclick = async () => {
-    const btn = $('#biShare'), {out, done} = await mk(btn);
-    const files = out.map(({b, blob}) => billFile(b, blob));
-    try { if (navigator.canShare && navigator.canShare({files})) await navigator.share({files, title: 'Hóa đơn ' + monthLabel(m)}); else alert('Thiết bị này không hỗ trợ chia sẻ nhiều ảnh. Hãy dùng nút ZIP.'); } catch (e) {}
-    done();
-  };
+  paint();
 }
 function showInvoice(b, fromList) {
   const d = $('#dlg'); inv = {blob: null, url: null, b};
@@ -1262,7 +1289,6 @@ function viewHome() {
       ${tile('building', 'Thêm tầng / phòng', 'floorDlg')}
       ${tile('docx', 'Thanh lý hợp đồng', 'liquidate', '', expiring)}
       ${tile('invoice', 'Lập phiếu thu', 'mkBills', '', missing)}
-      ${tile('wallet', 'Thu tiền', 'goTab', 'data-tab="bills"', unpaid)}
       ${tile('receipt', 'Xem / chụp hóa đơn', 'bulkInv')}
     </div>
     <h3 class="sec">Menu quản lý nhanh</h3><p class="secsub">Một số lối tắt để truy cập nhanh</p>
