@@ -14,7 +14,7 @@ function invCard(b, m = ui.month) {
     <div class="room-head"><div><h3>Phòng ${esc(b.roomName)}</h3><div class="muted">${esc(b.tenant) || '—'}${b.phone ? ' · ' + esc(b.phone) : ''}</div></div><div class="total">${fmt(c.total)}</div></div>
     <div class="lines">
       ${row('Số điện', `${fmtN(b.old)} → ${fmtN(b.new)} = ${fmtN(c.kwh)} kWh`)}
-      ${row(`Tiền phòng (${rentTxt(b)}) · từ 01/${m.slice(5)}/${m.slice(0, 4)}`, fmt(b.rent))}
+      ${row('Tiền phòng', fmt(b.rent))}
       ${row(`Tiền điện (${fmtN(c.kwh)} kWh × ${fmtN(b.elecPrice)})`, fmt(c.elec))}
       ${row(`Tiền nước (${fmtN(b.people)} ${bWaterU(b)} × ${fmtN(b.waterPrice)})`, fmt(c.water))}
       ${row(`Tiền dịch vụ (${mgmtTxt(b)})`, fmt(b.mgmt))}

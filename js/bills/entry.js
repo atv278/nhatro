@@ -3,6 +3,7 @@
 const repaintBills = () => ui.tab === 'invoices' ? viewInvoices() : ui.tab === 'paid' ? viewPaid() : viewBills();
 function viewBills() {
   const m = ui.month;
+  Object.values(S.bills[m] || {}).forEach(b => { const r = roomOf(b.roomId); if (r && !isLocked(b) && b.rent !== (r.rent || 0)) { b.rent = r.rent || 0; b.rentPrice = b.rent; b.rentQty = 1; } });
   const missing = S.rooms.filter(r => isOcc(r) && !(S.bills[m] || {})[r.id]).length;
   $('#view').innerHTML = `
     <div class="monthbar">
@@ -37,21 +38,20 @@ function billCard(b) {
       <div><h3>Phòng ${esc(b.roomName)} <span class="chip">${floorLbl(floorOf(b))}</span></h3><div class="muted">${esc(nm) || '—'}${ph ? ' · ' + esc(ph) : ''}</div></div>
       <div><div class="total" data-out="total"></div><div class="muted" style="text-align:right;font-size:12px" data-out="state"></div></div>
     </div>
-    <div class="muted" style="font-size:12.5px;margin:2px 0 8px">Kỳ tính tiền: từ 01/${ui.month.slice(5)}/${ui.month.slice(0, 4)} (đầu tháng)</div>
-    <div style="font-weight:600;margin-bottom:4px">Giá & chi phí</div>
-    ${line('Tiền phòng', ['rentPrice', R.p], ['rentQty', R.q], unitSel('rentUnit', R.u, dis))}
+    <div style="font-weight:600;margin:0 0 4px">Số điện</div>
+    <div class="f">
+      <div><label>Số điện cũ</label><input type="number" inputmode="decimal" min="0" data-f="old" value="${b.old ?? ''}" ${dis}></div>
+      <div><label>Số điện mới</label><input type="number" inputmode="decimal" min="0" data-f="new" value="${b.new ?? ''}" placeholder="nhập số mới" ${dis}></div>
+    </div>
+    ${(() => { const pv = prevBillOf(id, ui.month); return pv ? `<div class="muted" style="font-size:12.5px;margin:4px 0 0">Tháng trước (${monthLabel(pv.m)}): số cũ ${fmtN(pv.b.old)} → số mới ${pv.b.new == null ? '—' : fmtN(pv.b.new)}</div>` : ''; })()}
+    <div style="font-weight:600;margin:10px 0 4px">Giá & chi phí</div>
+    <div class="frow"><label>Tiền phòng (cố định theo giá phòng, sửa ở mục Phòng)</label><div class="prow"><span class="mny"><input type="text" value="${moneyStr(rm ? rm.rent : b.rent) || 0}" readonly><b>VNĐ</b></span></div></div>
     ${line('Giá điện (VNĐ / kWh)', ['elecPrice', b.elecPrice ?? 0])}
     ${line('Tiền nước', ['waterPrice', b.waterPrice ?? 0], ['people', b.people ?? 0], unitSel('waterUnit', bWaterU(b), dis))}
     ${line('Tiền dịch vụ', ['mgmtPrice', M.p], ['mgmtQty', M.q], unitSel('mgmtUnit', M.u, dis))}
     ${line('Tiền gửi xe', ['xePrice', X.p], ['xeQty', X.q], unitSel('xeUnit', X.u, dis))}
     ${line('Chi phí phát sinh khác', ['extra', b.extra ?? 0])}
     <div class="frow"><label>Nội dung phát sinh</label><input type="text" data-f="extraNote" value="${esc(b.extraNote)}" ${dis}></div>
-    <div style="font-weight:600;margin:10px 0 4px">Số điện</div>
-    <div class="f">
-      <div><label>Số điện cũ</label><input type="number" inputmode="decimal" min="0" data-f="old" value="${b.old ?? ''}" ${dis}></div>
-      <div><label>Số điện mới</label><input type="number" inputmode="decimal" min="0" data-f="new" value="${b.new ?? ''}" placeholder="nhập số mới" ${dis}></div>
-    </div>
-    ${(() => { const pv = prevBillOf(id, ui.month); return pv ? `<div class="muted" style="font-size:12.5px;margin:4px 0 0">Tháng trước (${monthLabel(pv.m)}): số cũ ${fmtN(pv.b.old)} → số mới ${pv.b.new == null ? '—' : fmtN(pv.b.new)}</div>` : ''; })()}
     <div class="lines">
       <div class="muted"><span data-out="reading"></span><span></span></div>
       <div><span data-out="rentLbl"></span><span data-out="rent"></span></div>
@@ -71,7 +71,7 @@ function paintCard(card) {
   const b = (S.bills[ui.month] || {})[card.dataset.room]; if (!b) return;
   const c = calc(b), set = (k, v, cls) => { const el = card.querySelector(`[data-out="${k}"]`); if (el) { el.textContent = v; if (cls !== undefined) el.className = cls; } };
   set('total', fmt(c.total));
-  set('rentLbl', `Tiền phòng (${rentTxt(b)})`); set('rent', fmt(b.rent));
+  set('rentLbl', 'Tiền phòng'); set('rent', fmt(b.rent));
   set('elecLbl', b.new == null ? 'Tiền điện (chưa chốt số)' : `Tiền điện (${fmtN(c.kwh)} kWh × ${fmtN(b.elecPrice)})`);
   set('elec', fmt(c.elec), c.bad ? 'bad' : '');
   set('waterLbl', `Tiền nước (${fmtN(b.people)} ${bWaterU(b)} × ${fmtN(b.waterPrice)})`);

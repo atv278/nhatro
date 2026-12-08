@@ -58,7 +58,7 @@ function roomDialog(id, floor) {
       startReading: num(f.get('startReading')) ?? 0, active: f.get('active') === '1'});
     if (f.get('tenant') != null) { o.tenant = f.get('tenant').trim(); o.phone = (f.get('phone') || '').trim(); }
     if (!id) S.rooms.push(o);
-    const mb = (S.bills[curMonth()] || {})[o.id]; if (mb && !isLocked(mb)) mb.svc = svcSnap(o);
+    const mb = (S.bills[curMonth()] || {})[o.id]; if (mb && !isLocked(mb)) { mb.svc = svcSnap(o); mb.rent = o.rent || 0; mb.rentPrice = mb.rent; mb.rentQty = 1; }
     save(); viewRooms();
   };
 }
