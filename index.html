@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Nhà Trọ">
-<meta name="theme-color" content="#4f46e5">
+<meta name="theme-color" content="#6d28d9">
 <title>Quản lý nhà trọ</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%234f46e5'/%3E%3Cpath d='M50 20 18 48h10v30h44V48h10z' fill='white'/%3E%3C/svg%3E">
 <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' fill='%234f46e5'/%3E%3Cpath d='M50 20 18 48h10v30h44V48h10z' fill='white'/%3E%3C/svg%3E">
@@ -17,7 +17,7 @@
   --bar:#c7cbfb; --bar2:#4f46e5; --shadow:0 1px 2px rgba(0,0,0,.06);
 }
 @media (prefers-color-scheme:dark){
-  :root{--bg:#0f1220; --card:#1a1e33; --ink:#e9ebf7; --muted:#9aa0c3; --line:#2a2f4d; --brand:#818cf8; --brand-ink:#0f1220; --soft:#272c52; --warn:#fbbf24; --bad:#f87171; --good:#4ade80; --bar:#353b78; --bar2:#818cf8; --shadow:none}
+  :root{--bg:#1f2554; --card:#2c3470; --ink:#f4f5ff; --muted:#b9c0f5; --line:#434c96; --brand:#a5b4fc; --brand-ink:#1b1f4b; --soft:#3a4390; --warn:#fcd34d; --bad:#fca5a5; --good:#6ee7b7; --bar:#4a54a8; --bar2:#c4b5fd; --shadow:0 2px 10px rgba(10,12,50,.35)}
 }
 *{box-sizing:border-box}
 html,body{margin:0}
@@ -119,6 +119,37 @@ header .btn.sm{padding:3px 9px}
   body{padding:0;background:#fff}
 }
 @media (min-width:760px){ .cards{display:grid;grid-template-columns:1fr 1fr;gap:12px} .cards .card{margin:0} }
+/* ---- Giao diện sáng, nhiều màu ---- */
+body{background:linear-gradient(180deg,var(--bg),var(--bg)) fixed}
+header{background:linear-gradient(120deg,#4338ca,#7c3aed 60%,#db2777);color:#fff;border-bottom:0;box-shadow:0 3px 14px rgba(79,70,229,.35)}
+header h1,header .iconbtn,header .avatar{color:#fff}
+header .avatar{border-color:rgba(255,255,255,.7);background:rgba(255,255,255,.18)}
+header .iconbtn:active{background:rgba(255,255,255,.2)}
+.avatar .dot{border-color:#6d28d9}
+.hero{background:linear-gradient(135deg,#6366f1,#a855f7 55%,#ec4899);color:#fff;border-radius:18px;padding:16px 18px;margin:4px 0 10px;box-shadow:0 6px 18px rgba(124,58,237,.35)}
+.hero,.hero *{color:#fff!important}
+.hero .muted{opacity:.88}
+.seg button.on{color:var(--brand);border-color:#ec4899}
+.sec{color:var(--ink)}
+.tl{--c:#6366f1}
+.tl:nth-child(8n+2){--c:#ec4899}.tl:nth-child(8n+3){--c:#f59e0b}.tl:nth-child(8n+4){--c:#10b981}
+.tl:nth-child(8n+5){--c:#06b6d4}.tl:nth-child(8n+6){--c:#ef4444}.tl:nth-child(8n+7){--c:#8b5cf6}.tl:nth-child(8n+8){--c:#3b82f6}
+.tl{border-color:color-mix(in srgb,var(--c) 35%,var(--line));background:linear-gradient(180deg,color-mix(in srgb,var(--c) 9%,var(--card)),var(--card))}
+.tl svg{width:46px;height:46px;padding:10px;border-radius:15px;color:#fff;background:linear-gradient(135deg,var(--c),color-mix(in srgb,var(--c) 60%,#fff));box-shadow:0 3px 8px color-mix(in srgb,var(--c) 45%,transparent)}
+.stat{border-top:4px solid #6366f1}
+.stat:nth-child(2){border-top-color:#ec4899}.stat:nth-child(3){border-top-color:#10b981}.stat:nth-child(4){border-top-color:#f59e0b}
+.card{border-left:4px solid color-mix(in srgb,var(--brand) 70%,transparent)}
+button.primary{background:linear-gradient(135deg,#6366f1,#8b5cf6);border:0;color:#fff;box-shadow:0 3px 10px rgba(99,102,241,.4)}
+nav{box-shadow:0 -3px 14px rgba(79,70,229,.18)}
+nav button.on{color:#ec4899}
+nav button.on svg{filter:drop-shadow(0 2px 4px rgba(236,72,153,.5))}
+.floorh{color:#ec4899}
+.chip{background:color-mix(in srgb,var(--brand) 18%,transparent)}
+.chip.off{background:var(--line)}
+.tile svg{background:linear-gradient(135deg,rgba(99,102,241,.5),rgba(236,72,153,.4))}
+.tile:nth-child(2) svg{background:linear-gradient(135deg,rgba(16,185,129,.5),rgba(245,158,11,.45))}
+.tile:nth-child(3) svg{background:linear-gradient(135deg,rgba(6,182,212,.5),rgba(139,92,246,.45))}
+@media (prefers-color-scheme:dark){.card{background:linear-gradient(160deg,#323b7e,var(--card))}}
 </style>
 </head>
 <body>
