@@ -12,12 +12,10 @@
 <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' fill='%234f46e5'/%3E%3Cpath d='M50 20 18 48h10v30h44V48h10z' fill='white'/%3E%3C/svg%3E">
 <style>
 :root{
-  --bg:#f3f4fb; --card:#fff; --ink:#1b1f3b; --muted:#6b7090; --line:#e4e6f3;
+  color-scheme:light;
+  --bg:#ffffff; --card:#fff; --ink:#1b1f3b; --muted:#6b7090; --line:#e4e6f3;
   --brand:#4f46e5; --brand-ink:#fff; --soft:#eceeff; --warn:#b45309; --bad:#b91c1c; --good:#15803d;
   --bar:#c7cbfb; --bar2:#4f46e5; --shadow:0 1px 2px rgba(0,0,0,.06);
-}
-@media (prefers-color-scheme:dark){
-  :root{--bg:#1f2554; --card:#2c3470; --ink:#f4f5ff; --muted:#b9c0f5; --line:#434c96; --brand:#a5b4fc; --brand-ink:#1b1f4b; --soft:#3a4390; --warn:#fcd34d; --bad:#fca5a5; --good:#6ee7b7; --bar:#4a54a8; --bar2:#c4b5fd; --shadow:0 2px 10px rgba(10,12,50,.35)}
 }
 *{box-sizing:border-box}
 html,body{margin:0}
@@ -150,7 +148,6 @@ nav button.on svg{filter:drop-shadow(0 2px 4px rgba(236,72,153,.5))}
 .tile svg{background:linear-gradient(135deg,rgba(99,102,241,.5),rgba(236,72,153,.4))}
 .tile:nth-child(2) svg{background:linear-gradient(135deg,rgba(16,185,129,.5),rgba(245,158,11,.45))}
 .tile:nth-child(3) svg{background:linear-gradient(135deg,rgba(6,182,212,.5),rgba(139,92,246,.45))}
-@media (prefers-color-scheme:dark){.card{background:linear-gradient(160deg,#323b7e,var(--card))}}
 </style>
 </head>
 <body>
