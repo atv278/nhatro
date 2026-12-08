@@ -172,6 +172,7 @@ const KEY = 'quanlynhatro.v1';
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt = n => new Intl.NumberFormat('vi-VN').format(Math.round(n || 0)) + ' VNĐ';
+const floorLbl = f => Number(f) === 0 ? 'Tầng trệt - lửng' : 'Tầng ' + f;
 const moneyStr = n => n ? new Intl.NumberFormat('vi-VN').format(Math.round(n)) : '';
 const parseMoney = v => Number(String(v == null ? '' : v).replace(/\D/g, '')) || 0;
 const moneyIn = (attrs, val) => `<span class="mny"><input type="text" inputmode="numeric" data-money ${attrs} value="${moneyStr(val)}" placeholder="0"><b>VNĐ</b></span>`;
@@ -202,7 +203,7 @@ function normalize(d) {
   d.settings.qty = Object.assign({mgmt: 1, extra: 1}, d.settings.qty || {});
   if (d.settings.rent == null) d.settings.rent = 0; if (d.settings.extra == null) d.settings.extra = 0; if (d.settings.extraNote == null) d.settings.extraNote = '';
   d.people = d.people || []; d.contracts = d.contracts || [];
-  d.rooms.forEach(r => { if (!r.floor) r.floor = 1; });
+  d.rooms.forEach(r => { if (r.floor == null || r.floor === '') r.floor = 1; });
   if (!d.floors || !d.floors.length) d.floors = [...new Set(d.rooms.map(r => r.floor))].sort((a, b) => a - b);
   if (!d.floors.length) d.floors = [1];
   return d;
@@ -210,7 +211,7 @@ function normalize(d) {
 const today = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 const fmtDate = s => s ? s.split('-').reverse().join('/') : '';
 const roomOf = id => S.rooms.find(r => r.id === id);
-const floorOf = b => b.floor || (roomOf(b.roomId) || {}).floor || 1;
+const floorOf = b => b.floor != null ? b.floor : ((roomOf(b.roomId) || {}).floor ?? 1);
 function save() {
   if (!CLOUD) { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} return; }
   if (!cloudReady) return;
@@ -243,7 +244,7 @@ function createBills(month) {
     if (S.bills[month][r.id]) return;
     const old = prevReading(r.id, month);
     S.bills[month][r.id] = {
-      roomId: r.id, roomName: r.name, floor: r.floor || 1, tenant: roomTenant(r).name, phone: roomTenant(r).phone, paidAt: null,
+      roomId: r.id, roomName: r.name, floor: r.floor ?? 1, tenant: roomTenant(r).name, phone: roomTenant(r).phone, paidAt: null,
       old: old != null ? old : (r.startReading || 0), new: null,
       people: roomPeople(r), rent: r.rent || 0,
       elecPrice: r.elecPrice != null ? r.elecPrice : S.settings.elec, waterPrice: S.settings.water,
@@ -317,13 +318,13 @@ function viewBills() {
 }
 function floorGroups(bs) {
   const fl = [...new Set(bs.map(floorOf))];
-  return fl.map(f => `<h3 class="floorh">Tầng ${f}</h3><div class="cards">${bs.filter(b => floorOf(b) === f).map(billCard).join('')}</div>`).join('');
+  return fl.map(f => `<h3 class="floorh">${floorLbl(f)}</h3><div class="cards">${bs.filter(b => floorOf(b) === f).map(billCard).join('')}</div>`).join('');
 }
 function billCard(b) {
   const id = b.roomId;
   return `<div class="card" data-room="${id}">
     <div class="room-head">
-      <div><h3>Phòng ${esc(b.roomName)} <span class="chip">Tầng ${floorOf(b)}</span></h3><div class="muted">${esc(b.tenant) || '—'}${b.phone ? ' · ' + esc(b.phone) : ''}</div></div>
+      <div><h3>Phòng ${esc(b.roomName)} <span class="chip">${floorLbl(floorOf(b))}</span></h3><div class="muted">${esc(b.tenant) || '—'}${b.phone ? ' · ' + esc(b.phone) : ''}</div></div>
       <div><div class="total" data-out="total"></div><div class="muted" style="text-align:right;font-size:12px" data-out="state"></div></div>
     </div>
     <div class="f">
@@ -429,6 +430,7 @@ $('#view').addEventListener('click', e => {
   else if (act === 'yNext') { ui.year++; viewRevenue(); }
   else if (act === 'export') exportData();
   else if (act === 'reset') resetAll();
+  else if (act === 'resetBuilding') resetBuilding();
   else if (act === 'ht') { ui.ht = a.dataset.v; render(); }
   else if (act === 'goTab') { ui.tab = a.dataset.tab; ui.group = ''; render(); window.scrollTo(0, 0); }
   else if (act === 'openGroup') { ui.group = a.dataset.g; render(); window.scrollTo(0, 0); }
@@ -478,7 +480,7 @@ function invoiceCanvas(b, month) {
   g.font = `500 18px ${F}`; g.fillText('HÓA ĐƠN TIỀN PHÒNG — ' + monthLabel(month).toUpperCase(), W / 2, 78);
   g.textAlign = 'left'; g.fillStyle = '#1b1f3b';
   let y = 148;
-  const info = [['Phòng', `Phòng ${b.roomName} (Tầng ${floorOf(b)})`], ['Người thuê', b.tenant || '—'], ['Số điện thoại', b.phone || '—']];
+  const info = [['Phòng', `Phòng ${b.roomName} (${floorLbl(floorOf(b))})`], ['Người thuê', b.tenant || '—'], ['Số điện thoại', b.phone || '—']];
   info.forEach(([l, v]) => { g.font = `400 18px ${F}`; g.fillStyle = '#6b7090'; g.fillText(l, P, y); g.font = `600 20px ${F}`; g.fillStyle = '#1b1f3b'; g.fillText(v, P + 150, y, W - P * 2 - 150); y += 34; });
   y += 4; g.strokeStyle = '#d5dcd9'; g.setLineDash([6, 5]); g.beginPath(); g.moveTo(P, y); g.lineTo(W - P, y); g.stroke(); g.setLineDash([]); y += 38;
   rows.forEach(([l, d, a]) => {
@@ -533,7 +535,7 @@ async function bulkInvoiceDialog() {
     ${bs.length ? `<button class="btn primary" id="biAll" style="width:100%">📦 Lưu tất cả ${bs.length} hóa đơn (1 file ZIP)</button>
     <button class="btn" id="biShare" style="width:100%;margin-top:8px">📷 Chia sẻ tất cả ảnh (iPhone: Lưu vào Ảnh)</button>
     <p class="muted" style="font-size:12.5px;margin:6px 0 10px">File ZIP chứa đủ ${bs.length} ảnh PNG, mỗi phòng một ảnh; giải nén là xem được. Trên iPhone nên dùng nút "Chia sẻ" rồi chọn "Lưu N hình ảnh".</p>
-    ${bs.map(b => `<div class="row spread person"><span><b>Tầng ${floorOf(b)} · P${esc(b.roomName)}</b> <span class="muted">${esc(b.tenant || '—')}${b.phone ? ' · ' + esc(b.phone) : ' · chưa có SĐT'}</span></span>
+    ${bs.map(b => `<div class="row spread person"><span><b>${floorLbl(floorOf(b))} · P${esc(b.roomName)}</b> <span class="muted">${esc(b.tenant || '—')}${b.phone ? ' · ' + esc(b.phone) : ' · chưa có SĐT'}</span></span>
       <span class="row"><button class="btn sm" data-bv="${b.roomId}">Xem</button><button class="btn sm" data-bz="${b.roomId}">Zalo</button></span></div>`).join('')}
     <p class="muted" style="font-size:12.5px;margin-top:8px">Nút Zalo mở khung chat Zalo theo số điện thoại người thuê và sao chép sẵn ảnh hóa đơn; bạn chỉ cần dán và gửi (Zalo không cho ứng dụng web tự gửi tin).</p>` : '<div class="muted">Tháng này chưa có hóa đơn. Hãy tạo hóa đơn trước.</div>'}`;
   d.showModal();
@@ -591,7 +593,7 @@ function viewRooms() {
     ${S.rooms.length === 0 ? `<div class="card empty">Thêm phòng vào từng tầng bên dưới, hoặc<br><br><button class="btn" data-act="sample">Thêm dữ liệu mẫu</button></div>` : ''}
     ${floors.map(f => {
       const rooms = S.rooms.filter(r => r.floor === f).sort((a, b) => nat(a.name, b.name));
-      return `<div class="row spread" style="margin:14px 0 8px"><h3 class="floorh" style="margin:0">Tầng ${f} <span class="muted" style="font-weight:400;font-size:13px">· ${rooms.length} phòng</span></h3>
+      return `<div class="row spread" style="margin:14px 0 8px"><h3 class="floorh" style="margin:0">${floorLbl(f)} <span class="muted" style="font-weight:400;font-size:13px">· ${rooms.length} phòng</span></h3>
         <div class="row"><button class="btn sm primary" data-act="addRoomFloor" data-floor="${f}">+ Thêm phòng</button>${rooms.length ? '' : `<button class="btn sm danger" data-act="delFloor" data-floor="${f}">Xóa tầng</button>`}</div></div>
         <div class="cards">${rooms.map(r => `
         <div class="card" ${ui.liq && !(activeContract(r.id) || peopleOf(r.id).length) ? 'style="opacity:.6"' : ''}>
@@ -609,12 +611,12 @@ function viewRooms() {
     }).join('')}`;
 }
 function roomDialog(id, floor) {
-  const r = S.rooms.find(x => x.id === id) || {active: true, people: 1, rent: S.settings.rent || 0, startReading: 0, floor: floor || S.floors[0]};
+  const r = S.rooms.find(x => x.id === id) || {active: true, people: 1, rent: S.settings.rent || 0, startReading: 0, floor: floor ?? S.floors[0]};
   const d = $('#dlg');
   d.innerHTML = `<form method="dialog" id="rf">
-    <h2 style="margin-bottom:12px">${id ? 'Sửa phòng' : 'Thêm phòng — Tầng ' + r.floor}</h2>
+    <h2 style="margin-bottom:12px">${id ? 'Sửa phòng' : 'Thêm phòng — ' + floorLbl(r.floor)}</h2>
     <div class="f">
-      <div><label>Tầng</label><select name="floor">${[...S.floors].sort((a, b) => a - b).map(f => `<option value="${f}" ${f === r.floor ? 'selected' : ''}>Tầng ${f}</option>`).join('')}</select></div>
+      <div><label>Tầng</label><select name="floor">${[...S.floors].sort((a, b) => a - b).map(f => `<option value="${f}" ${f === r.floor ? 'selected' : ''}>${floorLbl(f)}</option>`).join('')}</select></div>
       <div><label>Số phòng</label><input name="name" required value="${esc(r.name)}"></div>
       <div><label>Giá phòng / tháng</label><input name="rent" type="number" inputmode="numeric" min="0" value="${r.rent}"></div>
       <div><label>Số người ở (tự tính nếu đã nhập danh sách người ở)</label><input name="people" type="number" inputmode="numeric" min="0" value="${r.people}"></div>
@@ -644,7 +646,7 @@ function roomDialog(id, floor) {
 function floorDialog() {
   const d = $('#dlg2'), fl = [...S.floors].sort((a, b) => a - b), next = (fl[fl.length - 1] || 0) + 1;
   d.innerHTML = `<form method="dialog" id="ff"><h2 style="margin-bottom:10px">Thêm tầng / phòng</h2>
-    <label>Tầng</label><select name="floor">${fl.map(f => `<option value="${f}">Tầng ${f} (đã có ${S.rooms.filter(r => r.floor === f).length} phòng)</option>`).join('')}<option value="new" selected>+ Tầng mới (tầng ${next})</option></select>
+    <label>Tầng</label><select name="floor">${fl.map(f => `<option value="${f}">${floorLbl(f)} (đã có ${S.rooms.filter(r => r.floor === f).length} phòng)</option>`).join('')}<option value="new" selected>+ Tầng mới (tầng ${next})</option></select>
     <div class="f" style="margin-top:10px"><div><label>Số phòng muốn thêm</label><input name="n" type="number" inputmode="numeric" min="0" max="50" value="4"></div>
     <div><label>Giá phòng / tháng</label><input name="rent" type="number" inputmode="numeric" min="0" value="${S.settings.rent || (S.rooms.length ? S.rooms[S.rooms.length - 1].rent : 0)}"></div></div>
     <p class="muted" style="font-size:13px">Tên phòng tự đặt theo tầng, ví dụ tầng 2: 201, 202, 203… Có thể sửa từng phòng sau.</p>
@@ -721,6 +723,7 @@ function viewSettings() {
         <div><label>Giá phòng mặc định (phòng thêm sau)</label>${moneyIn('data-s="rent"', s.rent || 0)}</div>
         <div><label>Chi phí khác (đ / phòng / tháng)</label>${moneyIn('data-s="extra"', s.extra || 0)}</div>
       </div></div>
+    ${admin ? `<div class="card"><h3 style="margin-bottom:4px">Thiết lập tầng &amp; phòng</h3><p class="muted" style="margin:0 0 10px">Xóa toàn bộ khách, hợp đồng, phòng và tầng cũ, rồi tạo lại: Tầng trệt - lửng (101–106), Tầng 1 (201–206), Tầng 2 (301–306), Tầng 3 (401–406). Có tự sao lưu trước khi xóa.</p><button class="btn danger" data-act="resetBuilding">Xóa &amp; tạo lại tầng, phòng</button></div>` : ''}
     <div class="card"><h3 style="margin-bottom:4px">Sao lưu dữ liệu</h3>
       <p class="muted" style="margin:0 0 10px">${CLOUD ? 'Dữ liệu được tự động lưu lên đám mây và dùng chung trên mọi thiết bị đăng nhập. Bạn vẫn có thể xuất thêm một file sao lưu.' : 'Dữ liệu lưu trên trình duyệt của thiết bị này. Hãy xuất file để sao lưu hoặc chuyển sang máy khác.'}</p>
       <div class="row">${CLOUD ? '<button class="btn primary" data-act="bkNow">Sao lưu ngay</button><button class="btn" data-act="bkList">Xem các bản sao lưu</button>' : ''}<button class="btn" data-act="export">Xuất file sao lưu</button>
@@ -740,6 +743,20 @@ function exportData() {
   a.href = URL.createObjectURL(new Blob([JSON.stringify(S, null, 2)], {type: 'application/json'}));
   a.download = 'nha-tro-' + new Date().toISOString().slice(0, 10) + '.json';
   a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+async function resetBuilding() {
+  if (!confirm('Xóa TẤT CẢ khách, hợp đồng, phòng và tầng hiện có, rồi tạo lại:\n• Tầng trệt - lửng: phòng 101–106\n• Tầng 1: phòng 201–206\n• Tầng 2: phòng 301–306\n• Tầng 3: phòng 401–406\n\nHóa đơn đã thu được giữ lại. Hóa đơn chưa thu của các phòng cũ sẽ bị xóa. App tự sao lưu trước khi xóa.')) return;
+  if (!confirm('Chắc chắn xóa dữ liệu cũ? Có thể khôi phục từ bản sao lưu "trước khi xóa" trong Cài đặt.')) return;
+  if (CLOUD && cloudReady && me) {
+    try { const t = new Date(); await fb.setDoc(fb.doc(db, 'backups', today() + '~truoc-xoa-' + String(t.getHours()).padStart(2, '0') + String(t.getMinutes()).padStart(2, '0')), {json: JSON.stringify(S), at: Date.now(), by: me.id, rooms: S.rooms.length, people: S.people.length}); }
+    catch (e) { alert('Không sao lưu được nên chưa xóa gì cả. Kiểm tra mạng rồi thử lại.'); return; }
+  }
+  const oldIds = new Set(S.rooms.map(r => r.id));
+  Object.values(S.bills).forEach(mb => Object.keys(mb).forEach(id => { if (oldIds.has(id) && !mb[id].paid) delete mb[id]; }));
+  S.people = []; S.contracts = []; S.rooms = []; S.floors = [0, 1, 2, 3];
+  [[0, 101], [1, 201], [2, 301], [3, 401]].forEach(([fl, st]) => { for (let i = 0; i < 6; i++) S.rooms.push({id: uid(), floor: fl, name: String(st + i), rent: S.settings.rent || 0, people: 0, mgmt: null, tenant: '', phone: '', startReading: 0, active: false}); });
+  save(); ui.tab = 'rooms'; render(); window.scrollTo(0, 0);
+  alert('Đã tạo lại 4 tầng, 24 phòng (đều đang trống). Hãy dùng "Lập hợp đồng mới" hoặc "Nhập Excel" để thêm khách.');
 }
 function resetAll() {
   if (confirm('Xóa TOÀN BỘ phòng và hóa đơn? Không thể hoàn tác.') && confirm('Chắc chắn xóa tất cả?')) {
@@ -804,7 +821,7 @@ function roomDetail(rid) {
   const r = roomOf(rid); if (!r) return;
   detailRoom = rid;
   const ps = peopleOf(rid), past = S.people.filter(p => p.roomId === rid && p.moveOut), cs = contractsOf(rid), d = $('#dlg');
-  d.innerHTML = `<div class="row spread" style="margin-bottom:6px"><h2>Phòng ${esc(r.name)} <span class="chip">Tầng ${r.floor}</span></h2><button class="btn sm" data-rd="close">Đóng</button></div>
+  d.innerHTML = `<div class="row spread" style="margin-bottom:6px"><h2>Phòng ${esc(r.name)} <span class="chip">${floorLbl(r.floor)}</span></h2><button class="btn sm" data-rd="close">Đóng</button></div>
     <div class="muted">Giá phòng ${fmt(r.rent)} · ${ps.length} người đang ở</div>
     <h3 class="floorh">Người ở (${ps.length})</h3>
     ${ps.map(p => personLine(p, true)).join('') || '<div class="muted">Chưa có ai trong phòng.</div>'}
@@ -830,7 +847,7 @@ $('#dlg').addEventListener('click', e => {
   else if (k === 'endContract') { const c = S.contracts.find(x => x.id === id); if (c && confirm('Kết thúc hợp đồng này?')) { c.ended = today(); afterChange(); } }
   else if (k === 'delContract') { if (confirm('Xóa hợp đồng này?')) { S.contracts = S.contracts.filter(x => x.id !== id); afterChange(); } }
 });
-const roomOptions = sel => [...S.rooms].sort((a, b) => (a.floor - b.floor) || nat(a.name, b.name)).map(r => `<option value="${r.id}" ${r.id === sel ? 'selected' : ''}>Tầng ${r.floor} · Phòng ${esc(r.name)}</option>`).join('');
+const roomOptions = sel => [...S.rooms].sort((a, b) => (a.floor - b.floor) || nat(a.name, b.name)).map(r => `<option value="${r.id}" ${r.id === sel ? 'selected' : ''}>${floorLbl(r.floor)} · Phòng ${esc(r.name)}</option>`).join('');
 function personDialog(pid, rid) {
   const p = personOf(pid) || {name: '', phone: '', cccd: '', dob: '', hometown: '', plate: '', roomId: rid || '', moveIn: rid ? today() : '', moveOut: '', tamtru: 'no', tamtruDate: '', note: ''};
   const d = $('#dlg2');
@@ -1005,7 +1022,7 @@ function paintPeople() {
   $('#pcount').textContent = list.length + ' / ' + S.people.length + ' khách';
   $('#plist').innerHTML = list.map(p => {
     const r = roomOf(p.roomId), inRoom = p.roomId && !p.moveOut;
-    const where = !p.roomId ? 'Chưa xếp phòng' : p.moveOut ? `Đã rời ${r ? 'phòng ' + esc(r.name) : ''} (${fmtDate(p.moveOut)})` : `Tầng ${r ? r.floor : '?'} · Phòng ${r ? esc(r.name) : '?'}`;
+    const where = !p.roomId ? 'Chưa xếp phòng' : p.moveOut ? `Đã rời ${r ? 'phòng ' + esc(r.name) : ''} (${fmtDate(p.moveOut)})` : `${r ? floorLbl(r.floor) : 'Tầng ?'} · Phòng ${r ? esc(r.name) : '?'}`;
     const info = [['Quê quán', p.hometown], ['Ngày sinh', fmtDate(p.dob)], ['Biển số xe', p.plate], ['Ngày vào ở', fmtDate(p.moveIn)], ['Ghi chú', p.note]].filter(x => x[1]);
     return `<div class="card"><div class="room-head"><div><h3>${esc(p.name)}</h3><div class="muted">${p.phone ? '📞 ' + esc(p.phone) : 'Chưa có SĐT'}${p.cccd ? ' · CCCD ' + esc(p.cccd) : ''}</div></div>
       ${inRoom ? (p.tamtru === 'yes' ? '<span class="chip">Đã tạm trú</span>' : '<span class="chip warn">Chưa tạm trú</span>') : ''}</div>
@@ -1291,7 +1308,7 @@ function endContractDialog(rid) {
   const r = roomOf(rid); if (!r) return;
   const ps = peopleOf(rid), c = activeContract(rid), d = $('#dlg2');
   d.innerHTML = `<form method="dialog" id="ecf"><h2 style="margin-bottom:6px">Kết thúc hợp đồng</h2>
-    <div style="margin-bottom:8px"><b>Tầng ${r.floor} · Phòng ${esc(r.name)}</b>${c ? `<div class="muted">Hợp đồng ký ${fmtDate(c.signed || c.start) || '—'}${c.deposit ? ' · cọc ' + fmt(c.deposit) : ''}</div>` : '<div class="muted">Phòng chưa có hợp đồng, chỉ cho khách rời phòng.</div>'}</div>
+    <div style="margin-bottom:8px"><b>${floorLbl(r.floor)} · Phòng ${esc(r.name)}</b>${c ? `<div class="muted">Hợp đồng ký ${fmtDate(c.signed || c.start) || '—'}${c.deposit ? ' · cọc ' + fmt(c.deposit) : ''}</div>` : '<div class="muted">Phòng chưa có hợp đồng, chỉ cho khách rời phòng.</div>'}</div>
     ${ps.length ? `<div class="muted" style="margin-bottom:4px">Khách đang ở (${ps.length}):</div>${ps.map(p => `<div class="person"><b>${esc(p.name)}</b>${p.phone ? ' <span class="muted">· ' + esc(p.phone) + '</span>' : ''}</div>`).join('')}` : '<div class="muted">Phòng không có khách đang ở.</div>'}
     <label style="margin-top:12px">Ngày kết thúc / khách rời phòng</label><input type="date" name="day" required value="${today()}">
     <label style="margin-top:10px;display:flex;gap:8px;align-items:center"><input type="checkbox" name="leave" checked style="width:auto"> Cho tất cả khách trong phòng rời đi</label>
@@ -1312,14 +1329,14 @@ function newContractDialog(pre) {
   const vac = all.filter(r => !activeContract(r.id) && !peopleOf(r.id).length);
   const free = S.people.filter(p => !p.roomId || p.moveOut).sort((a, b) => nat(a.name, b.name));
   const floors = [...new Set(vac.map(r => r.floor))];
-  const sumTxt = floors.length ? floors.map(f => `Tầng ${f}: ${vac.filter(r => r.floor === f).length}/${all.filter(r => r.floor === f).length}`).join(' · ') : '';
+  const sumTxt = floors.length ? floors.map(f => `${floorLbl(f)}: ${vac.filter(r => r.floor === f).length}/${all.filter(r => r.floor === f).length}`).join(' · ') : '';
   d.innerHTML = `<form method="dialog" id="ncf"><div style="position:sticky;top:-18px;z-index:3;background:var(--card);margin:-18px -18px 8px;padding:12px 18px 8px;border-bottom:1px solid var(--line)"><button type="button" class="btn sm" id="ncb">‹ Quay lại</button></div><h2 style="margin-bottom:4px">Lập hợp đồng mới</h2>
     <div class="muted" style="margin-bottom:10px">Còn <b>${vac.length}</b>/${all.length} phòng trống${sumTxt ? ' · ' + sumTxt : ''}</div>
     ${vac.length ? `<h3 style="margin:6px 0">1. Chọn phòng trống <span class="muted" style="font-weight:400;font-size:13px">(cuộn để xem thêm)</span></h3>
     <div class="row" style="gap:6px;margin-bottom:6px"><button type="button" class="btn sm primary" data-rf="all">Tất cả ${all.length}</button><button type="button" class="btn sm" data-rf="vac">🟢 Trống ${vac.length}</button><button type="button" class="btn sm" data-rf="occ">🔴 Đã ở ${all.length - vac.length}</button></div>
     <div id="ncl" style="max-height:230px;overflow-y:auto;border:1px solid var(--line);border-radius:12px;padding:0 10px;-webkit-overflow-scrolling:touch">
     ${all.map(r => { const free = vac.includes(r), t = free ? null : roomTenant(r), first = free && r.id === (pre && vac.some(v => v.id === pre) ? pre : vac[0].id); return `<label class="person" data-st="${free ? 'vac' : 'occ'}" style="display:flex;gap:10px;align-items:center;${free ? 'cursor:pointer' : 'opacity:.6;cursor:not-allowed'}"><input type="radio" name="rid" value="${r.id}" ${first ? 'checked' : ''} ${free ? '' : 'disabled'} ${first ? 'required' : ''} style="width:auto">
-      <span style="flex:1"><b>Tầng ${r.floor} · Phòng ${esc(r.name)}</b> <span class="chip ${free ? '' : 'bad'}" style="margin-left:4px">${free ? '✔ Trống' : '✖ Đã ở'}</span><br><span class="muted" style="font-size:13px">${free ? 'Giá ' + fmt(r.rent) + '/tháng · Dịch vụ ' + fmt(r.mgmt != null ? r.mgmt : S.settings.mgmt) : esc((t && t.name) || 'Có khách thuê') + ' đang ở'}</span></span></label>`; }).join('')}
+      <span style="flex:1"><b>${floorLbl(r.floor)} · Phòng ${esc(r.name)}</b> <span class="chip ${free ? '' : 'bad'}" style="margin-left:4px">${free ? '✔ Trống' : '✖ Đã ở'}</span><br><span class="muted" style="font-size:13px">${free ? 'Giá ' + fmt(r.rent) + '/tháng · Dịch vụ ' + fmt(r.mgmt != null ? r.mgmt : S.settings.mgmt) : esc((t && t.name) || 'Có khách thuê') + ' đang ở'}</span></span></label>`; }).join('')}
     </div>
     <h3 style="margin:14px 0 6px">2. Khách thuê</h3>
     <select name="pid" id="ncp"><option value="">+ Thêm khách mới</option>${free.map(p => `<option value="${p.id}">${esc(p.name)}${p.phone ? ' · ' + esc(p.phone) : ''}</option>`).join('')}</select>
@@ -1363,7 +1380,7 @@ function newContractDialog(pre) {
     water: {k: 'water', name: 'Tiền nước (người)', price: S.settings.water, unit: U.water, qty: 1}, mgmt: {k: 'mgmt', name: 'Dịch vụ chung (rác, wifi, máy giặt…)', price: S.settings.mgmt || 0, qty: Q.mgmt, unit: U.mgmt},
     extra: {k: 'extra', name: 'Chi phí khác', price: S.settings.extra || 0, qty: Q.extra, unit: U.extra, note: S.settings.extraNote || ''}})[k];
   const sv = ['rent', 'elec', 'water', 'mgmt', 'extra'].filter(k => !hidden.includes(k)).map(mk).concat((S.settings.services || []).map(x => ({k: 'c', id: x.id, name: x.name, price: x.price, qty: x.qty || 1, unit: x.unit || 'Tháng'})));
-  const roomLbl = () => { const r = roomOf($('#ncf').rid.value); return r ? 'Tầng ' + r.floor + ' · P.' + r.name : ''; };
+  const roomLbl = () => { const r = roomOf($('#ncf').rid.value); return r ? floorLbl(r.floor) + ' · P.' + r.name : ''; };
   const unitSel = (i, cur) => { const o = ['Tháng', 'Người', 'Xe']; if (cur && !o.includes(cur)) o.push(cur); return `<select data-i="${i}" data-p="unit" style="width:auto;margin:0">${o.map(x => `<option ${x === cur ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>`; };
   const rowH = (r, i) => {
     const del = r.k === 'rent' || r.k === 'elec' ? '' : `<button type="button" class="svx" data-sx="${i}" title="Xóa dịch vụ này">🗑</button>`;
@@ -1424,7 +1441,7 @@ function liquidateDialog() {
   d.innerHTML = `<form method="dialog" id="lqf"><h2 style="margin-bottom:4px">Thanh lý hợp đồng</h2>
     <div class="muted" style="margin-bottom:8px">Chọn phòng cần thanh lý · <b>${n}</b>/${S.rooms.length} phòng đang có khách</div>
     <div id="lql" style="max-height:340px;overflow-y:auto;border:1px solid var(--line);border-radius:12px;padding:0 10px">
-    ${floors.map(f => { const rs = S.rooms.filter(r => r.floor === f).sort((a, b) => nat(a.name, b.name)); return `<div style="position:sticky;top:0;background:var(--card);padding:8px 0 4px;z-index:1"><b style="color:#ec4899">Tầng ${f}</b> <span class="muted" style="font-size:13px">· ${rs.length} phòng · ${rs.filter(occ).length} đang ở</span></div>` +
+    ${floors.map(f => { const rs = S.rooms.filter(r => r.floor === f).sort((a, b) => nat(a.name, b.name)); return `<div style="position:sticky;top:0;background:var(--card);padding:8px 0 4px;z-index:1"><b style="color:#ec4899">${floorLbl(f)}</b> <span class="muted" style="font-size:13px">· ${rs.length} phòng · ${rs.filter(occ).length} đang ở</span></div>` +
       (rs.map(r => { const o = occ(r), t = roomTenant(r), c = activeContract(r.id); return `<label class="person" style="display:flex;gap:10px;align-items:center;${o ? 'cursor:pointer' : 'opacity:.55;cursor:not-allowed'}"><input type="radio" name="rid" value="${r.id}" ${o ? '' : 'disabled'} required style="width:auto"><span style="flex:1"><b>Phòng ${esc(r.name)}</b> <span class="chip ${o ? 'bad' : ''}" style="margin-left:4px">${o ? '✖ Đã ở' : '✔ Trống'}</span><br><span class="muted" style="font-size:13px">${o ? esc(t.name || 'Có khách') + (t.phone ? ' · ' + esc(t.phone) : '') + (c ? ' · HĐ ký ' + (fmtDate(c.signed || c.start) || '—') : ' · chưa có hợp đồng') : 'Phòng trống, không cần thanh lý'}</span></span></label>`; }).join('') || '<div class="muted" style="padding:8px 0">Tầng chưa có phòng.</div>'); }).join('') || '<div class="muted" style="padding:12px 0">Chưa có phòng nào.</div>'}
     </div>
     <div class="row spread" style="margin-top:14px"><button type="button" class="btn" id="lqc">Hủy</button>${n ? '<button class="btn danger">Tiếp tục thanh lý</button>' : ''}</div></form>`;
@@ -1437,7 +1454,7 @@ function pickRoomDialog(kind) {
   rooms = [...rooms].sort((a, b) => (a.floor - b.floor) || nat(a.name, b.name));
   const title = kind === 'contract' ? 'Lập hợp đồng mới' : 'Thanh lý hợp đồng';
   d.innerHTML = `<form method="dialog" id="prf"><h2 style="margin-bottom:12px">${title}</h2>
-    ${rooms.length ? `<label>Chọn phòng</label><select name="rid">${rooms.map(r => `<option value="${r.id}">Tầng ${r.floor} · Phòng ${esc(r.name)}${roomTenant(r).name ? ' — ' + esc(roomTenant(r).name) : ''}</option>`).join('')}</select>
+    ${rooms.length ? `<label>Chọn phòng</label><select name="rid">${rooms.map(r => `<option value="${r.id}">${floorLbl(r.floor)} · Phòng ${esc(r.name)}${roomTenant(r).name ? ' — ' + esc(roomTenant(r).name) : ''}</option>`).join('')}</select>
       ${kind === 'liquidate' ? `<label style="margin-top:12px;display:flex;gap:8px;align-items:center"><input type="checkbox" name="leave" checked style="width:auto"> Cho tất cả người ở rời phòng</label>
       <label style="margin-top:8px;display:flex;gap:8px;align-items:center"><input type="checkbox" name="empty" checked style="width:auto"> Chuyển phòng sang trạng thái Trống</label>` : ''}`
       : `<div class="muted">${kind === 'contract' ? 'Không còn phòng trống (phòng đang có khách thuê không được chọn). Hãy thêm phòng mới hoặc thanh lý hợp đồng.' : 'Không có phòng nào đang có hợp đồng.'}</div>`}
@@ -1462,7 +1479,7 @@ function readingsDialog() {
   const m = curMonth(); createBills(m);
   const bs = monthBills(m), d = $('#dlg2');
   d.innerHTML = `<form method="dialog" id="rdf"><h2 style="margin-bottom:4px">Ghi chỉ số điện</h2><div class="muted" style="margin-bottom:10px">${monthLabel(m)} · có thể sửa cả số cũ và số mới</div>
-    ${bs.length ? bs.map(b => `<div class="person"><b>Tầng ${floorOf(b)} · P${esc(b.roomName)}</b>
+    ${bs.length ? bs.map(b => `<div class="person"><b>${floorLbl(floorOf(b))} · P${esc(b.roomName)}</b>
       <div class="f" style="margin-top:6px"><div><label>Số cũ</label><input type="number" inputmode="decimal" min="0" name="o_${b.roomId}" value="${b.old ?? 0}"></div>
       <div><label>Số mới</label><input type="number" inputmode="decimal" min="0" name="n_${b.roomId}" value="${b.new ?? ''}" placeholder="số mới"></div></div></div>`).join('') : '<div class="muted">Chưa có phòng nào đang thuê.</div>'}
     <div class="row spread" style="margin-top:16px"><button type="button" class="btn" id="rdc">Hủy</button>${bs.length ? '<button class="btn primary">Lưu chỉ số</button>' : ''}</div></form>`;
@@ -1502,7 +1519,7 @@ function viewGroupRooms() {
   const floors = [...S.floors].sort((a, b) => a - b), rented = S.rooms.filter(r => r.active).length;
   $('#view').innerHTML = groupHead('🏢 Phòng', `${floors.length} tầng · ${S.rooms.length} phòng · ${rented} đang thuê`) + (floors.map(f => {
     const rooms = S.rooms.filter(r => r.floor === f).sort((a, b) => nat(a.name, b.name));
-    return `<h3 class="floorh">Tầng ${f} <span class="muted" style="font-weight:400;font-size:13px">· ${rooms.length} phòng · ${rooms.filter(r => r.active).length} đang thuê</span></h3>
+    return `<h3 class="floorh">${floorLbl(f)} <span class="muted" style="font-weight:400;font-size:13px">· ${rooms.length} phòng · ${rooms.filter(r => r.active).length} đang thuê</span></h3>
       <div class="cards">${rooms.map(r => {
         const c = activeContract(r.id), ps = peopleOf(r.id), t = tamtruInfo(r.id), rt = roomTenant(r), cs = c ? contractState(c) : null;
         return `<div class="card"><div class="room-head"><div><h3>Phòng ${esc(r.name)}</h3><div class="muted">${esc(rt.name) || 'Chưa có người thuê'}${rt.phone ? ' · ' + esc(rt.phone) : ''}</div></div><span class="chip ${r.active ? '' : 'off'}">${r.active ? 'Đang thuê' : 'Trống'}</span></div>
@@ -1576,7 +1593,7 @@ async function listBackups() {
     const s = await fb.getDocs(fb.query(fb.collection(db, 'backups'), fb.orderBy('at', 'desc'), fb.limit(30)));
     s.docs.forEach(d => { bkCache[d.id] = d.data(); });
     if (!$('#bkBox')) return;
-    $('#bkBox').innerHTML = s.docs.map(d => { const x = d.data(); return `<div class="row spread person"><span><b>${fmtDate(d.id)}</b> <span class="muted">${new Date(x.at).toLocaleTimeString('vi-VN')} · ${x.rooms || 0} phòng · ${x.people || 0} khách · ${esc(x.by || '')}</span></span>
+    $('#bkBox').innerHTML = s.docs.map(d => { const x = d.data(); return `<div class="row spread person"><span><b>${fmtDate(d.id.slice(0, 10))}${d.id.length > 10 ? ' (trước khi xóa)' : ''}</b> <span class="muted">${new Date(x.at).toLocaleTimeString('vi-VN')} · ${x.rooms || 0} phòng · ${x.people || 0} khách · ${esc(x.by || '')}</span></span>
       <span class="row"><button class="btn sm" data-act="bkDl" data-id="${d.id}">Tải</button>${me && me.admin ? `<button class="btn sm danger" data-act="bkRestore" data-id="${d.id}">Khôi phục</button>` : ''}</span></div>`; }).join('') || '<div class="muted">Chưa có bản sao lưu nào.</div>';
   } catch (e) { box.textContent = 'Không tải được danh sách sao lưu.'; }
 }
