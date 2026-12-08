@@ -26,6 +26,10 @@ function prevReading(roomId, month) {
   const b = S.bills[ms[ms.length - 1]][roomId];
   return b.new != null ? b.new : b.old;
 }
+const addDays = (iso, n) => { const [y, m, d] = iso.split('-').map(Number), x = new Date(y, m - 1, d + n); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); };
+const billCreated = b => b.lockedAt || b.createdAt || today();
+const billDueDays = b => Math.min(5, Math.max(1, Number(b.dueDays) || 5));
+const billDue = b => addDays(billCreated(b), billDueDays(b));
 const BILL_UNITS = ['Người', 'Xe', 'Phòng', 'Tháng'];
 const bRent = b => ({p: b.rentPrice ?? b.rent ?? 0, q: b.rentQty ?? 1, u: b.rentUnit || 'Phòng'});
 const bMgmt = b => ({p: b.mgmtPrice ?? b.mgmt ?? 0, q: b.mgmtQty ?? 1, u: b.mgmtUnit || 'Tháng'});
@@ -41,7 +45,7 @@ const svcSnap = r => (S.settings.services || []).filter(x => x.name).map(x => { 
 function makeBill(r, month) {
   const old = prevReading(r.id, month);
   return {
-    roomId: r.id, roomName: r.name, floor: r.floor ?? 1, tenant: roomTenant(r).name, phone: roomTenant(r).phone, paidAt: null,
+    createdAt: today(), dueDays: 5, roomId: r.id, roomName: r.name, floor: r.floor ?? 1, tenant: roomTenant(r).name, phone: roomTenant(r).phone, paidAt: null,
     old: old != null ? old : (r.startReading || 0), new: null,
     people: roomPeople(r), rent: r.rent || 0, rentPrice: r.rent || 0, rentQty: 1, rentUnit: 'Phòng', waterUnit: (S.settings.units && S.settings.units.water) || 'Người',
     elecPrice: r.elecPrice != null ? r.elecPrice : S.settings.elec, waterPrice: S.settings.water,

@@ -22,7 +22,7 @@ function invoiceCanvas(b, month) {
   const rowH = r => Math.max(46, 18 + r[2].length * 28);
   const hdrH = 36, totH = 40;
   const tableH = hdrH + rows.reduce((a, r) => a + rowH(r), 0) + totH * 2;
-  const H = 110 + 70 + tableH + 190;
+  const H = 110 + 70 + 28 + tableH + 190;
   const cv = document.createElement('canvas'); cv.width = W * k; cv.height = H * k;
   const g = cv.getContext('2d'); g.scale(k, k);
   g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
@@ -37,7 +37,8 @@ function invoiceCanvas(b, month) {
   g.font = `italic 18px ${F}`; const w2 = g.measureText('Thu tiền hàng tháng').width; g.font = `bold 18px ${F}`; const w1 = g.measureText('Lý do thu: ').width;
   txt('Lý do thu: ', W - P - 150 - w1 - w2, 154, {b: 1, s: 18}); txt('Thu tiền hàng tháng', W - P - 150 - w2, 154, {i: 1, s: 18});
   // bảng
-  let y = 180;
+  lab('Ngày lập hóa đơn:', fmtDate(billCreated(b)), P + 150, 182); lab('Hạn thanh toán:', fmtDate(billDue(b)), W - P - 150, 182, 'right');
+  let y = 208;
   const line = (x1, y1, x2, y2, w = 1.2) => { g.strokeStyle = '#1f2937'; g.lineWidth = w; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); };
   g.fillStyle = '#eaf0f8'; g.fillRect(P, y, W - 2 * P, hdrH);
   ['Khoản thu', 'Đơn giá', 'Sử dụng', 'Thành tiền'].forEach((h, i) => txt(h, (col[i] + col[i + 1]) / 2, y + 24, {b: 1, s: 17, a: 'center', c: '#1e3a8a'}));
@@ -62,7 +63,7 @@ function invoiceCanvas(b, month) {
   txt(house, P + 190, y + 26, {s: 17, a: 'center'}); txt(who, W - P - 190, y + 26, {s: 17, a: 'center'});
   y += 90;
   txt('Ghi chú:', P, y, {b: 1, s: 18});
-  g.font = `17px ${F}`; const pre = '* Vui lòng thanh toán đúng hạn trước ngày ', due = `04/${p2(mm)}/${yy}`;
+  g.font = `17px ${F}`; const pre = '* Vui lòng thanh toán đúng hạn trước ngày ', due = fmtDate(billDue(b));
   txt(pre, P, y + 28, {s: 17}); const wp = g.measureText(pre).width; txt(due, P + wp, y + 28, {b: 1, s: 17});
   return cv;
 }

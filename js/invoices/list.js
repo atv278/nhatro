@@ -12,6 +12,7 @@ function invCard(b, m = ui.month) {
   const c = calc(b), row = (l, v) => `<div style="display:flex;justify-content:space-between;gap:10px"><span>${l}</span><span>${v}</span></div>`;
   return `<div class="card">
     <div class="room-head"><div><h3>Phòng ${esc(b.roomName)}</h3><div class="muted">${esc(b.tenant) || '—'}${b.phone ? ' · ' + esc(b.phone) : ''}</div></div><div class="total">${fmt(c.total)}</div></div>
+    <div class="muted" style="font-size:12.5px">Ngày lập: ${fmtDate(billCreated(b))} · Hạn thanh toán: <b>${fmtDate(billDue(b))}</b></div>
     <div class="lines">
       ${row('Số điện', `${fmtN(b.old)} → ${fmtN(b.new)} = ${fmtN(c.kwh)} kWh`)}
       ${row('Tiền phòng', fmt(b.rent))}

@@ -52,6 +52,7 @@ function billCard(b) {
     ${line('Tiền dịch vụ', ['mgmtPrice', M.p], ['mgmtQty', M.q], unitSel('mgmtUnit', M.u, dis))}
     ${line('Tiền gửi xe', ['xePrice', X.p], ['xeQty', X.q], unitSel('xeUnit', X.u, dis))}
     ${line('Chi phí phát sinh khác', ['extra', b.extra ?? 0])}
+    <div class="frow"><label>Hạn thanh toán sau khi lập hóa đơn (tối đa 5 ngày)</label><div class="prow"><input type="number" inputmode="numeric" min="1" max="5" data-f="dueDays" value="${billDueDays(b)}" ${dis} class="qin"><span class="muted">ngày · đến ${fmtDate(billDue(b))}</span></div></div>
     <div class="frow"><label>Nội dung phát sinh</label><input type="text" data-f="extraNote" value="${esc(b.extraNote)}" ${dis}></div>
     <div class="lines">
       <div class="muted"><span data-out="reading"></span><span></span></div>
@@ -139,6 +140,7 @@ $('#view').addEventListener('input', e => {
     if (f === 'xePrice') x.price = v ?? 0; else if (f === 'xeQty') { x.qty = v ?? 0; if (r) r.bikes = x.qty; } else x.unit = v;
     x.amount = (x.price || 0) * (x.qty || 0);
   }
+  else if (f === 'dueDays') { b.dueDays = Math.min(5, Math.max(1, Math.round(v || 5))); const sp = t.parentElement.querySelector('.muted'); if (sp) sp.textContent = 'ngày · đến ' + fmtDate(billDue(b)); }
   else if (f === 'extraNote' || UNIT.includes(f)) b[f] = t.value;
   else if (f === 'new') { b.new = num(t.value); carryReading(ui.month, b); }
   else b[f] = v ?? 0;
