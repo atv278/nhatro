@@ -1,0 +1,514 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Nhà Trọ">
+<meta name="theme-color" content="#0f766e">
+<title>Quản lý nhà trọ</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%230f766e'/%3E%3Cpath d='M50 20 18 48h10v30h44V48h10z' fill='white'/%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' fill='%230f766e'/%3E%3Cpath d='M50 20 18 48h10v30h44V48h10z' fill='white'/%3E%3C/svg%3E">
+<style>
+:root{
+  --bg:#f4f6f5; --card:#fff; --ink:#14201d; --muted:#667570; --line:#e1e7e4;
+  --brand:#0f766e; --brand-ink:#fff; --soft:#e3f2ef; --warn:#b45309; --bad:#b91c1c; --good:#15803d;
+  --bar:#99d3cb; --bar2:#0f766e; --shadow:0 1px 2px rgba(0,0,0,.06);
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#0e1514; --card:#172220; --ink:#e8f0ee; --muted:#93a39e; --line:#26352f; --brand:#2dd4bf; --brand-ink:#04211d; --soft:#1b3a35; --warn:#fbbf24; --bad:#f87171; --good:#4ade80; --bar:#245a53; --bar2:#2dd4bf; --shadow:none}
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+h1,h2,h3{margin:0}
+header{position:sticky;top:0;z-index:5;background:var(--bg);padding:calc(10px + env(safe-area-inset-top)) 16px 8px;border-bottom:1px solid var(--line)}
+header h1{font-size:19px}
+main{max-width:980px;margin:0 auto;padding:12px 16px}
+nav{position:fixed;bottom:0;left:0;right:0;z-index:6;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;border:0;background:none;color:var(--muted);padding:9px 2px 8px;font:inherit;font-size:12px;display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer}
+nav button .ic{font-size:20px;line-height:1}
+nav button.on{color:var(--brand);font-weight:600}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.spread{justify-content:space-between}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;box-shadow:var(--shadow);margin-bottom:12px}
+.grid{display:grid;gap:10px}
+.stats{grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-bottom:12px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}
+.stat small{color:var(--muted);display:block}
+.stat b{font-size:19px;display:block;margin-top:2px;font-variant-numeric:tabular-nums}
+.muted{color:var(--muted)} .good{color:var(--good)} .bad{color:var(--bad)} .warn{color:var(--warn)}
+button.btn,.btn{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:8px 13px;cursor:pointer}
+button.primary{background:var(--brand);color:var(--brand-ink);border-color:var(--brand);font-weight:600}
+button.danger{color:var(--bad)}
+button.sm{padding:5px 10px;font-size:13px}
+input,select,textarea{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:8px 10px;width:100%;min-width:0}
+input:focus,select:focus{outline:2px solid var(--brand);outline-offset:-1px}
+label{display:block;font-size:12.5px;color:var(--muted);margin-bottom:3px}
+.f{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px}
+.room-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:10px}
+.room-head h3{font-size:17px}
+.total{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;text-align:right}
+.lines{margin-top:10px;border-top:1px dashed var(--line);padding-top:8px;font-variant-numeric:tabular-nums}
+.lines div{display:flex;justify-content:space-between;gap:10px;padding:1px 0;font-size:14px}
+.lines div span:first-child{color:var(--muted)}
+.chip{display:inline-block;font-size:12px;padding:2px 9px;border-radius:99px;background:var(--soft);color:var(--brand)}
+.chip.off{background:var(--line);color:var(--muted)}
+.paid{display:flex;align-items:center;gap:8px;font-weight:600;cursor:pointer;user-select:none}
+.paid input{width:20px;height:20px;accent-color:var(--brand)}
+details{margin-top:10px} summary{cursor:pointer;color:var(--muted);font-size:13px}
+.monthbar{display:flex;gap:8px;align-items:center;margin-bottom:12px}
+.monthbar input{flex:1;text-align:center;font-weight:600}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:14px}
+th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{color:var(--muted);font-weight:600;font-size:12.5px}
+.scroll{overflow-x:auto}
+.chart{display:flex;align-items:flex-end;gap:6px;height:180px;padding:8px 0 0}
+.col{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;min-width:0}
+.bar{width:100%;max-width:38px;background:var(--bar);border-radius:6px 6px 0 0;position:relative;min-height:2px;overflow:hidden}
+.bar i{position:absolute;bottom:0;left:0;right:0;background:var(--bar2)}
+.col small{color:var(--muted);font-size:11px;margin-top:4px}
+.col em{font-style:normal;font-size:10.5px;color:var(--muted);margin-bottom:2px}
+.legend{display:flex;gap:14px;font-size:12.5px;color:var(--muted);margin-top:8px}
+.legend s{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;text-decoration:none}
+dialog{border:1px solid var(--line);border-radius:16px;background:var(--card);color:var(--ink);width:min(520px,calc(100vw - 24px));padding:18px;max-height:92vh}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+.floorh{font-size:16px;margin:14px 0 8px;color:var(--brand)}
+.empty{text-align:center;padding:36px 12px;color:var(--muted)}
+#printArea{display:none}
+@media print{
+  body>*:not(#printArea){display:none!important}
+  #printArea{display:block;color:#000;background:#fff;padding:20px;font-size:14px}
+  #printArea table td,#printArea table th{border-bottom:1px solid #ccc}
+  body{padding:0;background:#fff}
+}
+@media (min-width:760px){ .cards{display:grid;grid-template-columns:1fr 1fr;gap:12px} .cards .card{margin:0} }
+</style>
+</head>
+<body>
+<header><div class="row spread"><h1 id="title">Hóa đơn</h1><span class="muted" id="sub"></span></div></header>
+<main id="view"></main>
+<nav id="nav"></nav>
+<dialog id="dlg"></dialog>
+<div id="printArea"></div>
+
+<script>
+'use strict';
+const KEY = 'quanlynhatro.v1';
+const $ = (s, r = document) => r.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt = n => new Intl.NumberFormat('vi-VN').format(Math.round(n || 0)) + ' đ';
+const fmtN = n => new Intl.NumberFormat('vi-VN').format(Math.round((n || 0) * 100) / 100);
+const short = n => n >= 1e6 ? (n / 1e6).toFixed(n >= 1e7 ? 0 : 1).replace('.0', '') + 'tr' : n >= 1e3 ? Math.round(n / 1e3) + 'k' : String(Math.round(n));
+const uid = () => Math.random().toString(36).slice(2, 10);
+const num = v => (v === '' || v == null || isNaN(Number(v))) ? null : Number(v);
+const nat = (a, b) => String(a).localeCompare(String(b), 'vi', {numeric: true});
+const curMonth = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); };
+const shiftMonth = (m, k) => { const [y, mo] = m.split('-').map(Number); const d = new Date(y, mo - 1 + k, 1); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); };
+const monthLabel = m => 'Tháng ' + Number(m.slice(5)) + '/' + m.slice(0, 4);
+
+/* ---------- State ---------- */
+let S = load();
+let ui = {tab: 'bills', month: curMonth(), year: new Date().getFullYear()};
+function load() {
+  let d = null;
+  try { d = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
+  return normalize(d && d.rooms ? d : null);
+}
+function normalize(d) {
+  d = d || {settings: {elec: 3500, water: 100000, mgmt: 0}, rooms: [], bills: {}};
+  d.house = d.house || '';
+  d.rooms.forEach(r => { if (!r.floor) r.floor = 1; });
+  if (!d.floors || !d.floors.length) d.floors = [...new Set(d.rooms.map(r => r.floor))].sort((a, b) => a - b);
+  if (!d.floors.length) d.floors = [1];
+  return d;
+}
+const today = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+const fmtDate = s => s ? s.split('-').reverse().join('/') : '';
+const roomOf = id => S.rooms.find(r => r.id === id);
+const floorOf = b => b.floor || (roomOf(b.roomId) || {}).floor || 1;
+function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+
+/* ---------- Calculation ---------- */
+function calc(b) {
+  const hasNew = b.new != null;
+  const kwh = hasNew ? Math.max(0, b.new - (b.old || 0)) : 0;
+  const elec = kwh * (b.elecPrice || 0);
+  const water = (b.people || 0) * (b.waterPrice || 0);
+  const total = (b.rent || 0) + elec + water + (b.mgmt || 0) + (b.extra || 0);
+  return {kwh, elec, water, total, bad: hasNew && b.new < (b.old || 0)};
+}
+function monthBills(m) { return Object.values(S.bills[m] || {}).sort((a, b) => (floorOf(a) - floorOf(b)) || nat(a.roomName, b.roomName)); }
+function prevReading(roomId, month) {
+  const ms = Object.keys(S.bills).filter(m => m < month && S.bills[m][roomId]).sort();
+  if (!ms.length) return null;
+  const b = S.bills[ms[ms.length - 1]][roomId];
+  return b.new != null ? b.new : b.old;
+}
+function createBills(month) {
+  S.bills[month] = S.bills[month] || {};
+  S.rooms.filter(r => r.active).forEach(r => {
+    if (S.bills[month][r.id]) return;
+    const old = prevReading(r.id, month);
+    S.bills[month][r.id] = {
+      roomId: r.id, roomName: r.name, floor: r.floor || 1, tenant: r.tenant || '', phone: r.phone || '', paidAt: null,
+      old: old != null ? old : (r.startReading || 0), new: null,
+      people: r.people || 0, rent: r.rent || 0,
+      elecPrice: S.settings.elec, waterPrice: S.settings.water,
+      mgmt: r.mgmt != null ? r.mgmt : S.settings.mgmt,
+      extra: 0, extraNote: '', paid: false
+    };
+  });
+  save();
+}
+
+/* ---------- Shell ---------- */
+const TABS = [['bills', '🧾', 'Hóa đơn'], ['rooms', '🏠', 'Phòng'], ['revenue', '📊', 'Doanh thu'], ['settings', '⚙️', 'Cài đặt']];
+function renderNav() {
+  $('#nav').innerHTML = TABS.map(([k, ic, l]) => `<button class="${ui.tab === k ? 'on' : ''}" data-tab="${k}"><span class="ic">${ic}</span>${l}</button>`).join('');
+}
+$('#nav').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) { ui.tab = b.dataset.tab; render(); window.scrollTo(0, 0); } });
+function render() {
+  renderNav();
+  const t = TABS.find(x => x[0] === ui.tab);
+  $('#title').textContent = t[2];
+  $('#sub').textContent = '';
+  ({bills: viewBills, rooms: viewRooms, revenue: viewRevenue, settings: viewSettings})[ui.tab]();
+}
+
+/* ---------- Bills ---------- */
+function viewBills() {
+  const m = ui.month;
+  const missing = S.rooms.filter(r => r.active && !(S.bills[m] || {})[r.id]).length;
+  $('#view').innerHTML = `
+    <div class="monthbar">
+      <button class="btn" data-act="prev">‹</button>
+      <input type="month" id="monthIn" value="${m}">
+      <button class="btn" data-act="next">›</button>
+    </div>
+    ${S.rooms.length === 0 ? `<div class="card empty">Chưa có phòng nào.<br><br><button class="btn primary" data-act="goRooms">Thêm phòng</button></div>` : `
+    <div id="sum"></div>
+    ${missing ? `<div class="card row spread"><span>${missing} phòng chưa có hóa đơn ${monthLabel(m)}</span><button class="btn primary" data-act="create">Tạo hóa đơn</button></div>` : ''}
+    <div id="cards">${floorGroups(monthBills(m))}</div>
+    ${!monthBills(m).length && !missing ? `<div class="card empty">Chưa có hóa đơn.</div>` : ''}`}
+  `;
+  updateSummary();
+}
+function floorGroups(bs) {
+  const fl = [...new Set(bs.map(floorOf))];
+  return fl.map(f => `<h3 class="floorh">Tầng ${f}</h3><div class="cards">${bs.filter(b => floorOf(b) === f).map(billCard).join('')}</div>`).join('');
+}
+function billCard(b) {
+  const id = b.roomId;
+  return `<div class="card" data-room="${id}">
+    <div class="room-head">
+      <div><h3>Phòng ${esc(b.roomName)} <span class="chip">Tầng ${floorOf(b)}</span></h3><div class="muted">${esc(b.tenant) || '—'}${b.phone ? ' · ' + esc(b.phone) : ''}</div></div>
+      <div><div class="total" data-out="total"></div><div class="muted" style="text-align:right;font-size:12px" data-out="state"></div></div>
+    </div>
+    <div class="f">
+      <div><label>Số điện cũ</label><input type="number" inputmode="decimal" min="0" data-f="old" value="${b.old ?? ''}"></div>
+      <div><label>Số điện mới</label><input type="number" inputmode="decimal" min="0" data-f="new" value="${b.new ?? ''}" placeholder="chốt số"></div>
+      <div><label>Số người</label><input type="number" inputmode="numeric" min="0" data-f="people" value="${b.people ?? 0}"></div>
+    </div>
+    <div class="lines">
+      <div><span>Tiền phòng</span><span data-out="rent"></span></div>
+      <div><span data-out="elecLbl"></span><span data-out="elec"></span></div>
+      <div><span data-out="waterLbl"></span><span data-out="water"></span></div>
+      <div><span>Tiền dịch vụ</span><span data-out="mgmt"></span></div>
+      <div data-out-row="extra"><span data-out="extraLbl"></span><span data-out="extra"></span></div>
+    </div>
+    <div class="row spread" style="margin-top:10px">
+      <div class="row" style="gap:8px"><label class="paid"><input type="checkbox" data-f="paid" ${b.paid ? 'checked' : ''}> Đã thu</label>
+        <input type="date" data-f="paidAt" value="${b.paidAt || ''}" style="width:auto" ${b.paid ? '' : 'hidden'} title="Ngày thu tiền"></div>
+      <button class="btn sm primary" data-act="invoice" data-room="${id}">🧾 Hóa đơn / chụp ảnh</button>
+    </div>
+    <details><summary>Chỉnh giá / chi phí phát sinh / người thuê</summary>
+      <div class="f" style="margin-top:8px">
+        <div><label>Tên người thuê</label><input type="text" data-f="tenant" value="${esc(b.tenant)}"></div>
+        <div><label>Số điện thoại</label><input type="tel" data-f="phone" value="${esc(b.phone)}"></div>
+        <div><label>Tiền phòng</label><input type="number" inputmode="numeric" data-f="rent" value="${b.rent ?? 0}"></div>
+        <div><label>Giá điện / kWh</label><input type="number" inputmode="numeric" data-f="elecPrice" value="${b.elecPrice ?? 0}"></div>
+        <div><label>Nước / người</label><input type="number" inputmode="numeric" data-f="waterPrice" value="${b.waterPrice ?? 0}"></div>
+        <div><label>Tiền dịch vụ</label><input type="number" inputmode="numeric" data-f="mgmt" value="${b.mgmt ?? 0}"></div>
+        <div><label>Chi phí phát sinh khác</label><input type="number" inputmode="numeric" data-f="extra" value="${b.extra ?? 0}"></div>
+        <div><label>Nội dung phát sinh</label><input type="text" data-f="extraNote" value="${esc(b.extraNote)}"></div>
+      </div>
+      <button class="btn sm danger" style="margin-top:10px" data-act="delBill" data-room="${id}">Xóa hóa đơn này</button>
+    </details>
+  </div>`;
+}
+function paintCard(card) {
+  const b = (S.bills[ui.month] || {})[card.dataset.room]; if (!b) return;
+  const c = calc(b), set = (k, v, cls) => { const el = card.querySelector(`[data-out="${k}"]`); if (el) { el.textContent = v; if (cls !== undefined) el.className = cls; } };
+  set('total', fmt(c.total));
+  set('rent', fmt(b.rent));
+  set('elecLbl', b.new == null ? 'Tiền điện (chưa chốt số)' : `Tiền điện (${fmtN(c.kwh)} kWh × ${fmtN(b.elecPrice)})`);
+  set('elec', fmt(c.elec), c.bad ? 'bad' : '');
+  set('waterLbl', `Tiền nước (${b.people} người × ${fmtN(b.waterPrice)})`);
+  set('water', fmt(c.water));
+  set('mgmt', fmt(b.mgmt));
+  const pd = card.querySelector('[data-f="paidAt"]'); pd.hidden = !b.paid; if (document.activeElement !== pd) pd.value = b.paidAt || '';
+  set('extraLbl', 'Chi phí phát sinh' + (b.extraNote ? ': ' + b.extraNote : ''));
+  set('extra', fmt(b.extra));
+  card.querySelector('[data-out-row="extra"]').style.display = b.extra ? '' : 'none';
+  set('state', c.bad ? 'Số mới nhỏ hơn số cũ!' : b.paid ? '✓ Đã thu' + (b.paidAt ? ' ' + fmtDate(b.paidAt) : '') : 'Chưa thu', c.bad ? 'bad' : b.paid ? 'good' : 'warn');
+}
+function updateSummary() {
+  const box = $('#sum'); if (!box) return;
+  const bs = monthBills(ui.month);
+  let total = 0, paid = 0, kwh = 0, n = 0, rent = 0, elec = 0, water = 0, svc = 0, extra = 0;
+  bs.forEach(b => { const c = calc(b); total += c.total; kwh += c.kwh; rent += b.rent || 0; elec += c.elec; water += c.water; svc += b.mgmt || 0; extra += b.extra || 0; if (b.paid) { paid += c.total; n++; } });
+  box.innerHTML = `<div class="grid stats">
+    <div class="stat"><small>Tổng phải thu</small><b>${fmt(total)}</b></div>
+    <div class="stat"><small>Đã thu (${n}/${bs.length} phòng)</small><b class="good">${fmt(paid)}</b></div>
+    <div class="stat"><small>Còn thiếu</small><b class="${total - paid ? 'warn' : ''}">${fmt(total - paid)}</b></div>
+    <div class="stat"><small>Điện đã sử dụng</small><b>${fmtN(kwh)} kWh</b></div></div>
+    <div class="card"><h3 style="font-size:15px;margin-bottom:6px">Danh mục thu ${monthLabel(ui.month)}</h3><div class="lines" style="border:0;margin:0;padding:0">
+      <div><span>Tiền phòng</span><span>${fmt(rent)}</span></div>
+      <div><span>Tiền điện (${fmtN(kwh)} kWh)</span><span>${fmt(elec)}</span></div>
+      <div><span>Tiền nước</span><span>${fmt(water)}</span></div>
+      <div><span>Tiền dịch vụ</span><span>${fmt(svc)}</span></div>
+      <div><span>Chi phí phát sinh khác</span><span>${fmt(extra)}</span></div></div></div>`;
+  document.querySelectorAll('#cards .card[data-room]').forEach(paintCard);
+}
+$('#view').addEventListener('input', e => {
+  const t = e.target;
+  if (t.id === 'monthIn') { if (t.value) { ui.month = t.value; viewBills(); } return; }
+  const f = t.dataset.f, card = t.closest('.card[data-room]');
+  if (ui.tab !== 'bills' || !f || !card) return;
+  const b = S.bills[ui.month][card.dataset.room];
+  if (f === 'paid') { b.paid = t.checked; b.paidAt = t.checked ? (b.paidAt || today()) : null; }
+  else if (f === 'paidAt') b.paidAt = t.value || null;
+  else if (f === 'extraNote' || f === 'tenant' || f === 'phone') b[f] = t.value;
+  else if (f === 'new') b.new = num(t.value);
+  else b[f] = num(t.value) ?? 0;
+  save(); updateSummary();
+});
+$('#view').addEventListener('click', e => {
+  const a = e.target.closest('[data-act]'); if (!a) return;
+  const act = a.dataset.act, rid = a.dataset.room;
+  if (act === 'prev') { ui.month = shiftMonth(ui.month, -1); viewBills(); }
+  else if (act === 'next') { ui.month = shiftMonth(ui.month, 1); viewBills(); }
+  else if (act === 'create') { createBills(ui.month); viewBills(); }
+  else if (act === 'goRooms') { ui.tab = 'rooms'; render(); }
+  else if (act === 'delBill') { if (confirm('Xóa hóa đơn phòng này của ' + monthLabel(ui.month) + '?')) { delete S.bills[ui.month][rid]; save(); viewBills(); } }
+  else if (act === 'invoice') showInvoice(S.bills[ui.month][rid]);
+  else if (act === 'addFloor') { S.floors.push(Math.max(0, ...S.floors) + 1); save(); viewRooms(); }
+  else if (act === 'delFloor') { S.floors = S.floors.filter(f => f !== Number(a.dataset.floor)); save(); viewRooms(); }
+  else if (act === 'addRoomFloor') roomDialog(null, Number(a.dataset.floor));
+  else if (act === 'addRoom') roomDialog();
+  else if (act === 'editRoom') roomDialog(rid);
+  else if (act === 'sample') loadSample();
+  else if (act === 'yPrev') { ui.year--; viewRevenue(); }
+  else if (act === 'yNext') { ui.year++; viewRevenue(); }
+  else if (act === 'export') exportData();
+  else if (act === 'reset') resetAll();
+});
+/* ---------- Invoice (image) ---------- */
+let inv = {blob: null, url: null, b: null};
+function invoiceCanvas(b) {
+  const c = calc(b), W = 760, P = 36, house = S.house || 'Nhà trọ';
+  const rows = [['Tiền phòng', '', fmt(b.rent)],
+    ['Tiền điện', b.new == null ? 'Chưa chốt số điện' : `Số cũ ${fmtN(b.old)} → Số mới ${fmtN(b.new)} = ${fmtN(c.kwh)} kWh × ${fmtN(b.elecPrice)} đ/kWh`, fmt(c.elec)],
+    ['Tiền nước', `${b.people} người × ${fmtN(b.waterPrice)} đ`, fmt(c.water)],
+    ['Tiền dịch vụ', '', fmt(b.mgmt)]];
+  if (b.extra) rows.push(['Chi phí phát sinh khác', b.extraNote || '', fmt(b.extra)]);
+  const H = 250 + rows.length * 66 + 120, k = 2;
+  const cv = document.createElement('canvas'); cv.width = W * k; cv.height = H * k;
+  const g = cv.getContext('2d'); g.scale(k, k);
+  const F = '-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif';
+  g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
+  g.fillStyle = '#0f766e'; g.fillRect(0, 0, W, 104);
+  g.fillStyle = '#fff'; g.textAlign = 'center';
+  g.font = `700 28px ${F}`; g.fillText(house.toUpperCase(), W / 2, 46, W - 2 * P);
+  g.font = `500 18px ${F}`; g.fillText('HÓA ĐƠN TIỀN PHÒNG — ' + monthLabel(ui.month).toUpperCase(), W / 2, 78);
+  g.textAlign = 'left'; g.fillStyle = '#14201d';
+  let y = 148;
+  const info = [['Phòng', `Phòng ${b.roomName} (Tầng ${floorOf(b)})`], ['Người thuê', b.tenant || '—'], ['Số điện thoại', b.phone || '—']];
+  info.forEach(([l, v]) => { g.font = `400 18px ${F}`; g.fillStyle = '#667570'; g.fillText(l, P, y); g.font = `600 20px ${F}`; g.fillStyle = '#14201d'; g.fillText(v, P + 150, y, W - P * 2 - 150); y += 34; });
+  y += 4; g.strokeStyle = '#d5dcd9'; g.setLineDash([6, 5]); g.beginPath(); g.moveTo(P, y); g.lineTo(W - P, y); g.stroke(); g.setLineDash([]); y += 38;
+  rows.forEach(([l, d, a]) => {
+    g.fillStyle = '#14201d'; g.font = `600 21px ${F}`; g.textAlign = 'left'; g.fillText(l, P, y);
+    g.textAlign = 'right'; g.font = `600 21px ${F}`; g.fillText(a, W - P, y);
+    if (d) { g.textAlign = 'left'; g.fillStyle = '#667570'; g.font = `400 16px ${F}`; g.fillText(d, P, y + 24, W - P * 2); }
+    y += 66;
+  });
+  g.strokeStyle = '#0f766e'; g.lineWidth = 2; g.beginPath(); g.moveTo(P, y - 28); g.lineTo(W - P, y - 28); g.stroke();
+  y += 14; g.textAlign = 'left'; g.fillStyle = '#14201d'; g.font = `700 24px ${F}`; g.fillText('TỔNG CỘNG', P, y);
+  g.textAlign = 'right'; g.fillStyle = '#0f766e'; g.font = `800 32px ${F}`; g.fillText(fmt(c.total), W - P, y + 2);
+  y += 48; g.textAlign = 'left'; g.font = `600 18px ${F}`;
+  g.fillStyle = b.paid ? '#15803d' : '#b45309';
+  g.fillText(b.paid ? '✓ Đã thu' + (b.paidAt ? ' ngày ' + fmtDate(b.paidAt) : '') : 'Chưa thu tiền', P, y);
+  g.textAlign = 'right'; g.fillStyle = '#93a39e'; g.font = `400 14px ${F}`; g.fillText('Cảm ơn quý khách', W - P, y);
+  return cv;
+}
+function showInvoice(b) {
+  const d = $('#dlg'); inv = {blob: null, url: null, b};
+  d.innerHTML = `<h2 style="margin-bottom:10px">Hóa đơn phòng ${esc(b.roomName)}</h2>
+    <img id="invImg" alt="Hóa đơn" style="width:100%;border:1px solid var(--line);border-radius:10px;background:#fff">
+    <p class="muted" style="font-size:12.5px;margin:6px 0">Trên iPhone: bấm "Chia sẻ / Lưu ảnh" rồi chọn "Lưu hình ảnh" hoặc gửi qua Zalo, Messenger…</p>
+    <div class="row spread"><button class="btn" id="invClose">Đóng</button>
+      <div class="row"><button class="btn" id="invPrint">In</button><button class="btn primary" id="invShare">📷 Chia sẻ / Lưu ảnh</button></div></div>`;
+  d.showModal();
+  invoiceCanvas(b).toBlob(blob => {
+    inv.blob = blob; inv.url = URL.createObjectURL(blob);
+    const im = $('#invImg'); if (im) im.src = inv.url;
+  }, 'image/png');
+  $('#invClose').onclick = () => d.close();
+  $('#invPrint').onclick = () => { if (!inv.url) return; $('#printArea').innerHTML = `<img src="${inv.url}" style="width:100%;max-width:700px;display:block;margin:0 auto">`; setTimeout(() => window.print(), 100); };
+  $('#invShare').onclick = () => {
+    if (!inv.blob) return;
+    const name = `hoadon-P${b.roomName}-${ui.month}.png`, file = new File([inv.blob], name, {type: 'image/png'});
+    if (navigator.canShare && navigator.canShare({files: [file]})) {
+      navigator.share({files: [file], title: 'Hóa đơn phòng ' + b.roomName}).catch(() => {});
+    } else {
+      const a = document.createElement('a'); a.href = inv.url; a.download = name; a.click();
+    }
+  };
+}
+
+/* ---------- Rooms ---------- */
+function viewRooms() {
+  const rented = S.rooms.filter(r => r.active).length;
+  const floors = [...S.floors].sort((a, b) => a - b);
+  $('#view').innerHTML = `
+    <div class="row spread" style="margin-bottom:12px"><span class="muted">${floors.length} tầng · ${S.rooms.length} phòng · ${rented} đang thuê</span><button class="btn" data-act="addFloor">+ Thêm tầng</button></div>
+    ${S.rooms.length === 0 ? `<div class="card empty">Thêm phòng vào từng tầng bên dưới, hoặc<br><br><button class="btn" data-act="sample">Thêm dữ liệu mẫu</button></div>` : ''}
+    ${floors.map(f => {
+      const rooms = S.rooms.filter(r => r.floor === f).sort((a, b) => nat(a.name, b.name));
+      return `<div class="row spread" style="margin:14px 0 8px"><h3 class="floorh" style="margin:0">Tầng ${f} <span class="muted" style="font-weight:400;font-size:13px">· ${rooms.length} phòng</span></h3>
+        <div class="row"><button class="btn sm primary" data-act="addRoomFloor" data-floor="${f}">+ Thêm phòng</button>${rooms.length ? '' : `<button class="btn sm danger" data-act="delFloor" data-floor="${f}">Xóa tầng</button>`}</div></div>
+        <div class="cards">${rooms.map(r => `
+        <div class="card">
+          <div class="room-head"><div><h3>Phòng ${esc(r.name)}</h3><div class="muted">${esc(r.tenant) || 'Chưa có người thuê'}${r.phone ? ' · ' + esc(r.phone) : ''}</div></div>
+          <span class="chip ${r.active ? '' : 'off'}">${r.active ? 'Đang thuê' : 'Trống'}</span></div>
+          <div class="lines" style="border:0;margin:0;padding:0">
+            <div><span>Giá phòng</span><span>${fmt(r.rent)}</span></div>
+            <div><span>Số người</span><span>${r.people}</span></div>
+            <div><span>Tiền dịch vụ</span><span>${fmt(r.mgmt != null ? r.mgmt : S.settings.mgmt)}</span></div>
+          </div>
+          <button class="btn sm" style="margin-top:10px" data-act="editRoom" data-room="${r.id}">Sửa</button>
+        </div>`).join('')}</div>`;
+    }).join('')}`;
+}
+function roomDialog(id, floor) {
+  const r = S.rooms.find(x => x.id === id) || {active: true, people: 1, rent: 0, startReading: 0, floor: floor || S.floors[0]};
+  const d = $('#dlg');
+  d.innerHTML = `<form method="dialog" id="rf">
+    <h2 style="margin-bottom:12px">${id ? 'Sửa phòng' : 'Thêm phòng — Tầng ' + r.floor}</h2>
+    <div class="f">
+      <div><label>Tầng</label><select name="floor">${[...S.floors].sort((a, b) => a - b).map(f => `<option value="${f}" ${f === r.floor ? 'selected' : ''}>Tầng ${f}</option>`).join('')}</select></div>
+      <div><label>Số phòng</label><input name="name" required value="${esc(r.name)}"></div>
+      <div><label>Giá phòng / tháng</label><input name="rent" type="number" inputmode="numeric" min="0" value="${r.rent}"></div>
+      <div><label>Số người ở</label><input name="people" type="number" inputmode="numeric" min="0" value="${r.people}"></div>
+      <div><label>Tiền dịch vụ (trống = mặc định)</label><input name="mgmt" type="number" inputmode="numeric" min="0" value="${r.mgmt ?? ''}" placeholder="${S.settings.mgmt}"></div>
+      <div><label>Người thuê</label><input name="tenant" value="${esc(r.tenant)}"></div>
+      <div><label>Số điện thoại</label><input name="phone" type="tel" value="${esc(r.phone)}"></div>
+      <div><label>Số điện ban đầu</label><input name="startReading" type="number" inputmode="decimal" min="0" value="${r.startReading ?? 0}"></div>
+      <div><label>Trạng thái</label><select name="active"><option value="1" ${r.active ? 'selected' : ''}>Đang thuê</option><option value="0" ${!r.active ? 'selected' : ''}>Trống</option></select></div>
+    </div>
+    <div class="row spread" style="margin-top:16px">
+      <div>${id ? '<button type="button" class="btn danger" id="delRoom">Xóa phòng</button>' : ''}</div>
+      <div class="row"><button type="button" class="btn" id="cancelRoom">Hủy</button><button class="btn primary" value="ok">Lưu</button></div>
+    </div></form>`;
+  d.showModal();
+  $('#cancelRoom').onclick = () => d.close();
+  if (id) $('#delRoom').onclick = () => { if (confirm('Xóa phòng ' + r.name + '? Hóa đơn cũ vẫn được giữ lại.')) { S.rooms = S.rooms.filter(x => x.id !== id); save(); d.close(); viewRooms(); } };
+  $('#rf').onsubmit = () => {
+    const f = new FormData($('#rf')), o = id ? S.rooms.find(x => x.id === id) : {id: uid()};
+    Object.assign(o, {floor: Number(f.get('floor')), name: f.get('name').trim(), rent: num(f.get('rent')) ?? 0, people: num(f.get('people')) ?? 0,
+      mgmt: num(f.get('mgmt')), tenant: f.get('tenant').trim(), phone: f.get('phone').trim(),
+      startReading: num(f.get('startReading')) ?? 0, active: f.get('active') === '1'});
+    if (!id) S.rooms.push(o);
+    save(); viewRooms();
+  };
+}
+
+/* ---------- Revenue ---------- */
+function viewRevenue() {
+  const y = ui.year, rows = [];
+  for (let i = 1; i <= 12; i++) {
+    const m = y + '-' + String(i).padStart(2, '0');
+    const r = {m: i, total: 0, paid: 0, rent: 0, elec: 0, water: 0, mgmt: 0, extra: 0, kwh: 0, n: 0};
+    monthBills(m).forEach(b => {
+      const c = calc(b); r.n++; r.total += c.total; r.rent += b.rent || 0; r.elec += c.elec; r.water += c.water;
+      r.mgmt += b.mgmt || 0; r.extra += b.extra || 0; r.kwh += c.kwh; if (b.paid) r.paid += c.total;
+    });
+    rows.push(r);
+  }
+  const sum = k => rows.reduce((a, r) => a + r[k], 0), max = Math.max(1, ...rows.map(r => r.total));
+  $('#view').innerHTML = `
+    <div class="monthbar"><button class="btn" data-act="yPrev">‹</button><input value="Năm ${y}" readonly><button class="btn" data-act="yNext">›</button></div>
+    <div class="grid stats">
+      <div class="stat"><small>Tổng doanh thu năm</small><b>${fmt(sum('total'))}</b></div>
+      <div class="stat"><small>Đã thu</small><b class="good">${fmt(sum('paid'))}</b></div>
+      <div class="stat"><small>Chưa thu</small><b class="${sum('total') - sum('paid') ? 'warn' : ''}">${fmt(sum('total') - sum('paid'))}</b></div>
+      <div class="stat"><small>Tiền điện / nước</small><b style="font-size:15px">${fmt(sum('elec'))} / ${fmt(sum('water'))}</b></div>
+    </div>
+    <div class="card">
+      <div class="chart">${rows.map(r => `<div class="col"><em>${r.total ? short(r.total) : ''}</em><div class="bar" style="height:${r.total / max * 100 * 0.82}%"><i style="height:${r.total ? r.paid / r.total * 100 : 0}%"></i></div><small>T${r.m}</small></div>`).join('')}</div>
+      <div class="legend"><span><s style="background:var(--bar2)"></s>Đã thu</span><span><s style="background:var(--bar)"></s>Chưa thu</span></div>
+    </div>
+    <div class="card scroll"><table>
+      <tr><th>Tháng</th><th>Tổng</th><th>Đã thu</th><th>Còn thiếu</th><th>Phòng</th><th>Điện</th><th>Nước</th><th>Dịch vụ</th><th>Phát sinh</th><th>kWh</th></tr>
+      ${rows.map(r => `<tr><td>T${r.m}</td><td><b>${r.total ? fmt(r.total) : '—'}</b></td><td class="good">${r.paid ? fmt(r.paid) : '—'}</td><td class="${r.total - r.paid ? 'warn' : ''}">${r.total - r.paid ? fmt(r.total - r.paid) : '—'}</td><td>${r.rent ? fmt(r.rent) : '—'}</td><td>${r.elec ? fmt(r.elec) : '—'}</td><td>${r.water ? fmt(r.water) : '—'}</td><td>${r.mgmt ? fmt(r.mgmt) : '—'}</td><td>${r.extra ? fmt(r.extra) : '—'}</td><td>${r.kwh ? fmtN(r.kwh) : '—'}</td></tr>`).join('')}
+      <tr><td><b>Cả năm</b></td><td><b>${fmt(sum('total'))}</b></td><td class="good">${fmt(sum('paid'))}</td><td>${fmt(sum('total') - sum('paid'))}</td><td>${fmt(sum('rent'))}</td><td>${fmt(sum('elec'))}</td><td>${fmt(sum('water'))}</td><td>${fmt(sum('mgmt'))}</td><td>${fmt(sum('extra'))}</td><td>${fmtN(sum('kwh'))}</td></tr>
+    </table></div>
+    ${(() => {
+      const paidList = [];
+      for (let i = 1; i <= 12; i++) monthBills(y + '-' + String(i).padStart(2, '0')).forEach(b => { if (b.paid) paidList.push({b, m: i}); });
+      paidList.sort((a, b) => (b.b.paidAt || '').localeCompare(a.b.paidAt || ''));
+      return `<h3 class="floorh">Lịch sử thu tiền ${y}</h3><div class="card scroll">${paidList.length ? `<table><tr><th>Ngày thu</th><th>Phòng</th><th>Hóa đơn</th><th>Số tiền</th></tr>
+        ${paidList.map(({b, m}) => `<tr><td>${b.paidAt ? fmtDate(b.paidAt) : '—'}</td><td>T${floorOf(b)} · P${esc(b.roomName)}</td><td>Tháng ${m}</td><td>${fmt(calc(b).total)}</td></tr>`).join('')}</table>` : '<div class="muted">Chưa có khoản nào đã thu.</div>'}</div>`;
+    })()}`;
+}
+
+/* ---------- Settings ---------- */
+function viewSettings() {
+  const s = S.settings;
+  $('#view').innerHTML = `
+    <div class="card"><h3 style="margin-bottom:8px">Thông tin nhà trọ</h3>
+      <label>Tên nhà trọ (in trên hóa đơn)</label><input type="text" data-h="1" value="${esc(S.house)}" placeholder="VD: Nhà trọ Hoa Mai"></div>
+    <div class="card"><h3 style="margin-bottom:4px">Giá mặc định</h3>
+      <p class="muted" style="margin:0 0 10px">Áp dụng cho hóa đơn tạo mới. Hóa đơn cũ giữ nguyên giá đã tạo.</p>
+      <div class="f">
+        <div><label>Giá điện (đ / kWh)</label><input type="number" inputmode="numeric" min="0" data-s="elec" value="${s.elec}"></div>
+        <div><label>Tiền nước (đ / người / tháng)</label><input type="number" inputmode="numeric" min="0" data-s="water" value="${s.water}"></div>
+        <div><label>Tiền dịch vụ (đ / phòng / tháng)</label><input type="number" inputmode="numeric" min="0" data-s="mgmt" value="${s.mgmt}"></div>
+      </div></div>
+    <div class="card"><h3 style="margin-bottom:4px">Sao lưu dữ liệu</h3>
+      <p class="muted" style="margin:0 0 10px">Dữ liệu lưu trên trình duyệt của thiết bị này. Hãy xuất file để sao lưu hoặc chuyển sang máy khác.</p>
+      <div class="row"><button class="btn primary" data-act="export">Xuất file sao lưu</button>
+      <label class="btn" style="margin:0;color:var(--ink)">Nhập file<input type="file" id="imp" accept="application/json" hidden></label>
+      <button class="btn danger" data-act="reset">Xóa tất cả</button></div></div>`;
+}
+$('#view').addEventListener('input', e => { if (e.target.dataset.h) { S.house = e.target.value; save(); return; } const k = e.target.dataset.s; if (k) { S.settings[k] = num(e.target.value) ?? 0; save(); } });
+$('#view').addEventListener('change', e => {
+  if (e.target.id !== 'imp' || !e.target.files[0]) return;
+  const rd = new FileReader();
+  rd.onload = () => { try { const d = JSON.parse(rd.result); if (!d.rooms || !d.bills || !d.settings) throw 0; if (confirm('Thay toàn bộ dữ liệu hiện tại bằng file này?')) { S = normalize(d); save(); render(); } } catch (err) { alert('File không hợp lệ.'); } };
+  rd.readAsText(e.target.files[0]);
+});
+function exportData() {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(S, null, 2)], {type: 'application/json'}));
+  a.download = 'nha-tro-' + new Date().toISOString().slice(0, 10) + '.json';
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+function resetAll() {
+  if (confirm('Xóa TOÀN BỘ phòng và hóa đơn? Không thể hoàn tác.') && confirm('Chắc chắn xóa tất cả?')) {
+    S = normalize({settings: S.settings, house: S.house, rooms: [], bills: {}}); save(); render();
+  }
+}
+function loadSample() {
+  const names = [['101', 2200000, 2, 'Nguyễn Văn An'], ['102', 2500000, 3, 'Trần Thị Bình'], ['201', 2800000, 1, 'Lê Hoàng Cường'], ['202', 2800000, 2, '']];
+  S.rooms = names.map(([name, rent, people, tenant], i) => ({id: uid(), floor: i < 2 ? 1 : 2, name, rent, people, tenant, phone: '09' + (10000000 + i * 1111111), mgmt: null, startReading: 100 * (i + 1), active: !!tenant || i < 3}));
+  S.floors = [1, 2]; S.house = S.house || 'Nhà trọ Hoa Mai'; S.settings.mgmt = 50000; save(); render();
+}
+
+render();
+</script>
+</body>
+</html>
