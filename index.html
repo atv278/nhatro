@@ -247,19 +247,23 @@ function prevReading(roomId, month) {
 const mgmtAmt = () => (S.settings.mgmt || 0) * (S.settings.qty.mgmt || 1);
 const extraAmt = () => (S.settings.extra || 0) * (S.settings.qty.extra || 1);
 const svcSnap = () => (S.settings.services || []).filter(x => x.name).map(x => ({name: x.name, price: x.price || 0, qty: x.qty || 1, unit: x.unit || '', amount: (x.price || 0) * (x.qty || 1)}));
+function makeBill(r, month) {
+  const old = prevReading(r.id, month);
+  return {
+    roomId: r.id, roomName: r.name, floor: r.floor ?? 1, tenant: roomTenant(r).name, phone: roomTenant(r).phone, paidAt: null,
+    old: old != null ? old : (r.startReading || 0), new: null,
+    people: roomPeople(r), rent: r.rent || 0,
+    elecPrice: r.elecPrice != null ? r.elecPrice : S.settings.elec, waterPrice: S.settings.water,
+    mgmt: r.mgmt != null ? r.mgmt : mgmtAmt(), svc: svcSnap(),
+    extra: r.extra != null ? r.extra : extraAmt(), extraNote: r.extra != null ? (r.extraNote || '') : (S.settings.extraNote || ''), paid: false
+  };
+}
+const isOcc = r => r.active || peopleOf(r.id).length > 0 || !!activeContract(r.id);
 function createBills(month, only) {
   S.bills[month] = S.bills[month] || {};
-  S.rooms.filter(r => r.active && (!only || r.id === only)).forEach(r => {
+  S.rooms.filter(r => isOcc(r) && (!only || r.id === only)).forEach(r => {
     if (S.bills[month][r.id]) return;
-    const old = prevReading(r.id, month);
-    S.bills[month][r.id] = {
-      roomId: r.id, roomName: r.name, floor: r.floor ?? 1, tenant: roomTenant(r).name, phone: roomTenant(r).phone, paidAt: null,
-      old: old != null ? old : (r.startReading || 0), new: null,
-      people: roomPeople(r), rent: r.rent || 0,
-      elecPrice: r.elecPrice != null ? r.elecPrice : S.settings.elec, waterPrice: S.settings.water,
-      mgmt: r.mgmt != null ? r.mgmt : mgmtAmt(), svc: svcSnap(),
-      extra: r.extra != null ? r.extra : extraAmt(), extraNote: r.extra != null ? (r.extraNote || '') : (S.settings.extraNote || ''), paid: false
-    };
+    S.bills[month][r.id] = makeBill(r, month);
   });
   save();
 }
@@ -455,7 +459,7 @@ $('#view').addEventListener('click', e => {
   else if (act === 'hmNext') { ui.hm = shiftMonth(ui.hm, 1); render(); }
   else if (act === 'newContract') newContractDialog();
   else if (act === 'liquidate') { ui.liq = true; ui.tab = 'rooms'; ui.group = ''; render(); window.scrollTo(0, 0); }
-  else if (act === 'mkBills') { createBills(curMonth()); ui.month = curMonth(); ui.tab = 'bills'; render(); window.scrollTo(0, 0); }
+  else if (act === 'mkBills') { ui.month = curMonth(); bulkInvoiceDialog(); }
   else if (act === 'readings') readingsDialog();
   else if (act === 'acct') acctDialog();
   else if (act === 'alertGo') { const al = alertsCache[Number(a.dataset.i)]; if (al) al.go(); }
@@ -542,20 +546,27 @@ function makeZip(files) { // files: [{name, data:Uint8Array}] — lưu không n�
 async function bulkInvoiceDialog() {
   const d = $('#dlg2'); let opened = false;
   const paint = () => {
-    const m = ui.month, bs = monthBills(m), rooms = [...S.rooms].filter(r => r.active || (S.bills[m] || {})[r.id]).sort((a, b) => (a.floor - b.floor) || nat(a.name, b.name));
-    const missing = rooms.filter(r => r.active && !(S.bills[m] || {})[r.id]).length;
+    const m = ui.month, bs = monthBills(m), rooms = [...S.rooms].filter(r => isOcc(r) || (S.bills[m] || {})[r.id]).sort((a, b) => (a.floor - b.floor) || nat(a.name, b.name));
+    const missing = rooms.filter(r => isOcc(r) && !(S.bills[m] || {})[r.id]).length;
     d.innerHTML = `<div class="row spread" style="margin-bottom:8px"><h2>Lập phiếu thu</h2><button class="btn sm" id="bic">Đóng</button></div>
       <div class="monthbar" style="margin-bottom:8px"><button type="button" class="btn" id="bm1">‹</button><input type="month" id="bmi" value="${m}"><button type="button" class="btn" id="bm2">›</button></div>
-      <div class="muted" style="margin-bottom:8px">${bs.length} phiếu đã lập · ${missing} phòng đang thuê chưa lập</div>
+      <div class="muted" style="margin-bottom:8px">${rooms.length} phòng có khách · ${bs.length} phiếu đã lập · ${missing} phòng chưa lập</div>
+      <button class="btn" id="biGo" style="width:100%;margin-bottom:8px">📝 Mở tab Hóa đơn (nhập số điện, thu tiền)</button>
       ${missing ? `<button class="btn primary" id="biMk" style="width:100%;margin-bottom:8px">➕ Lập phiếu cho tất cả ${missing} phòng chưa có</button>` : ''}
       ${bs.length ? `<button class="btn" id="biAll" style="width:100%">📦 Chụp & lưu tất cả ${bs.length} phiếu (1 file ZIP)</button>
       <button class="btn" id="biShare" style="width:100%;margin-top:8px">📷 Chụp & chia sẻ tất cả (iPhone: Lưu vào Ảnh)</button>` : ''}
-      <div style="margin-top:10px">${rooms.map(r => { const b = (S.bills[m] || {})[r.id]; return `<div class="person" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><span><b>${floorLbl(r.floor)} · P${esc(r.name)}</b><br><span class="muted" style="font-size:13px">${b ? esc(b.tenant || '—') + (b.phone ? ' · ' + esc(b.phone) : '') + ' · ' + fmt(calc(b).total) : 'Chưa lập phiếu'}</span></span>
-        <span class="row" style="gap:6px">${b ? `<button class="btn sm" data-bv="${r.id}">Xem</button><button class="btn sm primary" data-bp="${r.id}">📷 Chụp ảnh</button><button class="btn sm" data-bz="${r.id}">Zalo</button>` : `<button class="btn sm primary" data-bn="${r.id}">Lập phiếu</button>`}</span></div>`; }).join('') || '<div class="muted">Chưa có phòng đang thuê.</div>'}</div>
+      <div style="margin-top:10px">${rooms.map(r => { const ex = (S.bills[m] || {})[r.id], b = ex || makeBill(r, m), c = calc(b);
+        const det = [['Tiền phòng', fmt(b.rent)], ['Tiền điện', `${fmt(b.elecPrice)}/kWh · số cũ ${fmtN(b.old)}${b.new != null ? ' → mới ' + fmtN(b.new) : ' (chưa chốt số mới)'}`], ['Tiền nước', `${b.people} người × ${fmt(b.waterPrice)} = ${fmt(c.water)}`], ['Dịch vụ', fmt(b.mgmt)]]
+          .concat((b.svc || []).map(x => [x.name, `${fmtN(x.qty)} ${x.unit} × ${fmt(x.price)} = ${fmt(x.amount)}`])).concat(b.extra ? [['Chi phí khác' + (b.extraNote ? ' (' + b.extraNote + ')' : ''), fmt(b.extra)]] : []);
+        const who = roomTenant(r);
+        return `<div class="person"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><span><b>${floorLbl(r.floor)} · P${esc(r.name)}</b> ${ex ? '<span class="chip">Đã lập phiếu</span>' : '<span class="chip warn">Chưa lập</span>'}<br><span class="muted" style="font-size:13px">${esc(who.name || '—')}${who.phone ? ' · ' + esc(who.phone) : ''}</span></span>
+        <span class="row" style="gap:6px">${ex ? `<button class="btn sm" data-bv="${r.id}">Xem</button><button class="btn sm primary" data-bp="${r.id}">📷 Chụp ảnh</button><button class="btn sm" data-bz="${r.id}">Zalo</button>` : `<button class="btn sm primary" data-bn="${r.id}">Lập phiếu</button>`}</span></div>
+        <div style="margin-top:6px;font-size:13px;color:var(--muted)">${det.map(([l, v]) => `<div style="display:flex;justify-content:space-between;gap:10px"><span style="white-space:nowrap">${esc(l)}</span><span style="text-align:right">${v}</span></div>`).join('')}<div style="display:flex;justify-content:space-between;gap:10px;color:var(--ink);font-weight:600"><span>Tạm tính${b.new == null ? ' (chưa gồm tiền điện)' : ''}</span><span>${fmt(c.total)}</span></div></div></div>`; }).join('') || '<div class="muted">Chưa có phòng nào có khách ở.</div>'}</div>
       <p class="muted" style="font-size:12.5px;margin-top:8px">Khi lập phiếu, số điện cũ lấy từ số mới của tháng trước; số của các tháng trước được giữ nguyên. "📷 Chụp ảnh" lưu ảnh hóa đơn của một phòng; Zalo mở chat theo số điện thoại và sao chép sẵn ảnh để bạn dán và gửi.</p>`;
     if (!opened) { opened = true; d.showModal(); }
     else { const old = d.querySelector('.dbk'); if (old) old.remove(); }
     $('#bic').onclick = () => d.close();
+    $('#biGo').onclick = () => { createBills(ui.month); d.close(); ui.tab = 'bills'; render(); window.scrollTo(0, 0); };
     $('#bm1').onclick = () => { ui.month = shiftMonth(ui.month, -1); paint(); }; $('#bm2').onclick = () => { ui.month = shiftMonth(ui.month, 1); paint(); };
     $('#bmi').onchange = e => { if (e.target.value) { ui.month = e.target.value; paint(); } };
     const mkAll = $('#biMk'); if (mkAll) mkAll.onclick = () => { createBills(m); paint(); };
@@ -1289,7 +1300,6 @@ function viewHome() {
       ${tile('building', 'Thêm tầng / phòng', 'floorDlg')}
       ${tile('docx', 'Thanh lý hợp đồng', 'liquidate', '', expiring)}
       ${tile('invoice', 'Lập phiếu thu', 'mkBills', '', missing)}
-      ${tile('receipt', 'Lập phiếu & chụp ảnh', 'bulkInv')}
     </div>
     <h3 class="sec">Menu quản lý nhanh</h3><p class="secsub">Một số lối tắt để truy cập nhanh</p>
     <div class="tg">
