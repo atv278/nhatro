@@ -391,7 +391,7 @@ $('#view').addEventListener('click', e => {
   else if (act === 'bulkInv') { if (ui.tab === 'home') ui.month = curMonth(); bulkInvoiceDialog(); }
   else if (act === 'hmPrev') { ui.hm = shiftMonth(ui.hm, -1); render(); }
   else if (act === 'hmNext') { ui.hm = shiftMonth(ui.hm, 1); render(); }
-  else if (act === 'newContract') pickRoomDialog('contract');
+  else if (act === 'newContract') newContractDialog();
   else if (act === 'liquidate') pickRoomDialog('liquidate');
   else if (act === 'mkBills') { createBills(curMonth()); ui.month = curMonth(); ui.tab = 'bills'; render(); window.scrollTo(0, 0); }
   else if (act === 'readings') readingsDialog();
@@ -1124,6 +1124,53 @@ function viewMenu() {
 }
 
 /* ---------- Hộp thoại thao tác nhanh ---------- */
+function newContractDialog() {
+  const d = $('#dlg2'), all = [...S.rooms].sort((a, b) => (a.floor - b.floor) || nat(a.name, b.name));
+  const vac = all.filter(r => !activeContract(r.id) && !peopleOf(r.id).length);
+  const free = S.people.filter(p => !p.roomId || p.moveOut).sort((a, b) => nat(a.name, b.name));
+  const floors = [...new Set(vac.map(r => r.floor))];
+  const sumTxt = floors.length ? floors.map(f => `Tầng ${f}: ${vac.filter(r => r.floor === f).length}/${all.filter(r => r.floor === f).length}`).join(' · ') : '';
+  d.innerHTML = `<form method="dialog" id="ncf"><h2 style="margin-bottom:4px">Lập hợp đồng mới</h2>
+    <div class="muted" style="margin-bottom:10px">Còn <b>${vac.length}</b>/${all.length} phòng trống${sumTxt ? ' · ' + sumTxt : ''}</div>
+    ${vac.length ? `<h3 style="margin:6px 0">1. Chọn phòng trống</h3>
+    ${vac.map((r, i) => `<label class="person" style="display:flex;gap:10px;align-items:center;cursor:pointer"><input type="radio" name="rid" value="${r.id}" ${i === 0 ? 'checked' : ''} required style="width:auto">
+      <span><b>Tầng ${r.floor} · Phòng ${esc(r.name)}</b><br><span class="muted" style="font-size:13px">Giá ${fmt(r.rent)}/tháng · Dịch vụ ${fmt(r.mgmt != null ? r.mgmt : S.settings.mgmt)} · Điện đầu ${fmtN(r.startReading || 0)}</span></span></label>`).join('')}
+    <h3 style="margin:14px 0 6px">2. Khách thuê</h3>
+    <select name="pid" id="ncp"><option value="">+ Thêm khách mới</option>${free.map(p => `<option value="${p.id}">${esc(p.name)}${p.phone ? ' · ' + esc(p.phone) : ''}</option>`).join('')}</select>
+    <div class="f" id="ncn" style="margin-top:8px">
+      <div><label>Họ và tên *</label><input name="name"></div>
+      <div><label>Số điện thoại</label><input name="phone" type="tel"></div>
+      <div><label>Số CCCD / CMND</label><input name="cccd" inputmode="numeric"></div>
+      <div><label>Ngày sinh</label><input name="dob" type="date"></div>
+      <div><label>Quê quán</label><input name="hometown"></div>
+      <div><label>Biển số xe</label><input name="plate"></div>
+      <div><label>Tạm trú</label><select name="tamtru"><option value="no">Chưa khai báo</option><option value="yes">Đã khai báo</option></select></div>
+      <div><label>Ngày khai báo tạm trú</label><input name="tamtruDate" type="date"></div>
+    </div>
+    <h3 style="margin:14px 0 6px">3. Hợp đồng</h3>
+    <div class="f">
+      <div><label>Ngày ký hợp đồng</label><input name="signed" type="date" required value="${today()}"></div>
+      <div><label>Ngày bắt đầu ở</label><input name="start" type="date" required value="${today()}"></div>
+      <div><label>Ngày hết hạn (trống = không thời hạn)</label><input name="end" type="date"></div>
+      <div><label>Tiền cọc</label><input name="deposit" type="number" inputmode="numeric" min="0" value="0"></div>
+      <div style="grid-column:1/-1"><label>Ghi chú</label><input name="note"></div>
+    </div>` : '<div class="muted" style="margin:10px 0">Không còn phòng trống. Hãy thêm phòng mới hoặc thanh lý hợp đồng.</div>'}
+    <div class="row spread" style="margin-top:16px"><button type="button" class="btn" id="ncc">Hủy</button>${vac.length ? '<button class="btn primary">Tạo hợp đồng</button>' : '<button type="button" class="btn primary" id="ncadd">Thêm phòng</button>'}</div></form>`;
+  d.showModal();
+  $('#ncc').onclick = () => d.close();
+  if (!vac.length) { $('#ncadd').onclick = () => { d.close(); floorDialog(); }; return; }
+  const sync = () => { const nw = !$('#ncp').value; $('#ncn').style.display = nw ? '' : 'none'; $('#ncn').querySelector('[name=name]').required = nw; };
+  $('#ncp').onchange = sync; sync();
+  $('#ncf').onsubmit = () => {
+    const f = new FormData($('#ncf')), g = k => String(f.get(k) || '').trim(), rid = f.get('rid'), r = roomOf(rid); if (!r) return;
+    let p = f.get('pid') ? personOf(f.get('pid')) : null;
+    if (!p) { p = {id: uid()}; Object.assign(p, {name: g('name'), phone: g('phone'), cccd: g('cccd'), dob: g('dob'), hometown: g('hometown'), plate: g('plate'), tamtru: g('tamtru'), tamtruDate: g('tamtruDate'), note: '', moveOut: ''}); S.people.push(p); }
+    Object.assign(p, {roomId: rid, moveIn: g('start') || today(), moveOut: ''});
+    S.contracts.push({id: uid(), roomId: rid, tenantId: p.id, signed: g('signed'), start: g('start'), end: g('end'), deposit: num(f.get('deposit')) ?? 0, note: g('note'), ended: ''});
+    r.active = true;
+    afterChange();
+  };
+}
 function pickRoomDialog(kind) {
   const d = $('#dlg2');
   let rooms = S.rooms.filter(r => kind === 'contract' ? (!activeContract(r.id) && !peopleOf(r.id).length) : !!activeContract(r.id));
