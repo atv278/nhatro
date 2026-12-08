@@ -1343,7 +1343,7 @@ function newContractDialog(pre) {
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin:14px 0 6px;flex-wrap:wrap"><h3 style="margin:0">4. Dịch vụ của phòng</h3><span class="row" style="gap:6px"><button type="button" class="btn sm" id="svEdit">✔ Xong</button><button type="button" class="btn sm primary" id="svAdd">+ Thêm dịch vụ</button></span></div>
     <div id="svBox" style="border:1px solid var(--line);border-radius:14px;overflow:hidden"></div>
     <div id="svRestoreBox" style="margin-top:6px"></div>
-    <style>.svr{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;padding:12px 14px;border-top:1px solid var(--line)}.svr:first-child{border-top:0}.svr .nm{min-width:0;flex:1}.svr b.pv{font-size:16px;display:block}.svr .chip{white-space:nowrap;flex:none}.mny{display:inline-flex;align-items:center;gap:6px}.mny input{max-width:150px;text-align:right}.mny b{font-size:13px}.svr input{margin-top:4px}.svr .unit{display:flex;gap:6px;align-items:center;margin-top:6px;font-size:13px}.svr .unit input{width:70px;margin:0}.svx{border:0;background:none;color:var(--bad);font-size:18px;cursor:pointer;padding:2px 4px}</style>` : '<div class="muted" style="margin:10px 0">Không còn phòng trống. Hãy thêm phòng mới hoặc thanh lý hợp đồng.</div>'}
+    <style>.svr{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;padding:12px 14px;border-top:1px solid var(--line)}.svr:first-child{border-top:0}.svr .nm{min-width:0;flex:1}.svr b.pv{font-size:16px;display:block}.svr .chip{white-space:nowrap;flex:none}.mny{display:inline-flex;align-items:center;gap:6px}.mny input{max-width:150px;text-align:right}.mny b{font-size:13px}.svr input{margin-top:4px}.svr .unit{display:flex;gap:6px;align-items:center;margin-top:6px;font-size:13px}.svr .unit input{width:70px;margin:0}.svr .unit select{padding:6px 8px}.svx{border:0;background:none;color:var(--bad);font-size:18px;cursor:pointer;padding:2px 4px}</style>` : '<div class="muted" style="margin:10px 0">Không còn phòng trống. Hãy thêm phòng mới hoặc thanh lý hợp đồng.</div>'}
     <div class="row spread" style="margin-top:16px"><button type="button" class="btn" id="ncc">Hủy</button>${vac.length ? '<button class="btn primary">Tạo hợp đồng</button>' : '<button type="button" class="btn primary" id="ncadd">Thêm phòng</button>'}</div></form>`;
   d.showModal();
   let dirty = false; const ask = () => !dirty || confirm('Bạn đã nhập dữ liệu. Bạn có muốn hủy thêm khách hàng / hợp đồng này không? Dữ liệu đã nhập sẽ bị xóa.');
@@ -1363,6 +1363,7 @@ function newContractDialog(pre) {
     extra: {k: 'extra', name: 'Chi phí khác', price: S.settings.extra || 0, qty: Q.extra, unit: U.extra, note: S.settings.extraNote || ''}})[k];
   const sv = ['rent', 'elec', 'water', 'mgmt', 'extra'].filter(k => !hidden.includes(k)).map(mk).concat((S.settings.services || []).map(x => ({k: 'c', id: x.id, name: x.name, price: x.price, qty: x.qty || 1, unit: x.unit || 'Tháng'})));
   const roomLbl = () => { const r = roomOf($('#ncf').rid.value); return r ? 'Tầng ' + r.floor + ' · P.' + r.name : ''; };
+  const unitSel = (i, cur) => { const o = ['Tháng', 'Người', 'Xe']; if (cur && !o.includes(cur)) o.push(cur); return `<select data-i="${i}" data-p="unit" style="width:auto;margin:0">${o.map(x => `<option ${x === cur ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>`; };
   const rowH = (r, i) => {
     const del = r.k === 'rent' || r.k === 'elec' ? '' : `<button type="button" class="svx" data-sx="${i}" title="Xóa dịch vụ này">🗑</button>`;
     const nm = r.k === 'c' ? esc(r.name || '(chưa đặt tên)') : esc(r.name) + (r.k === 'extra' && r.note ? ` (${esc(r.note)})` : '');
@@ -1375,9 +1376,9 @@ function newContractDialog(pre) {
     const noteIn = r.k === 'extra' ? `<input data-i="${i}" data-p="note" value="${esc(r.note)}" placeholder="Nội dung: rác, wifi, giữ xe…">` : '';
     let right = '', unit = '';
     if (r.k === 'rent') right = `<span class="chip">${roomLbl()}</span>`;
-    else if (r.k === 'elec') { right = `<span class="chip">Số hiện tại <input type="number" inputmode="decimal" min="0" data-i="${i}" data-p="start" value="${r.start || 0}" style="width:80px"></span>`; unit = `<div class="unit">/ 1 <input data-i="${i}" data-p="unit" value="${esc(r.unit)}"></div>`; }
-    else if (r.k === 'water') unit = `<div class="unit">Số người: <input type="number" inputmode="numeric" min="0" data-i="${i}" data-p="qty" value="${r.qty ?? 1}"> <input data-i="${i}" data-p="unit" value="${esc(r.unit)}"></div>`;
-    else unit = `<div class="unit">/ <input type="number" inputmode="decimal" min="0" step="any" data-i="${i}" data-p="qty" value="${r.qty ?? 1}"> <input data-i="${i}" data-p="unit" value="${esc(r.unit)}"></div>`;
+    else if (r.k === 'elec') { right = `<span class="chip">Số hiện tại <input type="number" inputmode="decimal" min="0" data-i="${i}" data-p="start" value="${r.start || 0}" style="width:80px"></span>`; unit = `<div class="unit">/ 1 ${unitSel(i, r.unit)}</div>`; }
+    else if (r.k === 'water') unit = `<div class="unit">Số người: <input type="number" inputmode="numeric" min="0" data-i="${i}" data-p="qty" value="${r.qty ?? 1}"> ${unitSel(i, r.unit)}</div>`;
+    else unit = `<div class="unit">/ <input type="number" inputmode="decimal" min="0" step="any" data-i="${i}" data-p="qty" value="${r.qty ?? 1}"> ${unitSel(i, r.unit)}</div>`;
     return `<div class="svr"><div class="nm">${nameIn}${noteIn}${moneyIn(`data-i="${i}" data-p="price" style="margin-top:6px"`, r.price)}${unit}</div><span style="display:flex;flex-direction:column;align-items:flex-end;gap:6px">${right}${del}</span></div>`;
   };
   const draw = () => {
