@@ -470,7 +470,7 @@ async function bulkInvoiceDialog() {
     <p class="muted" style="font-size:12.5px;margin-top:8px">Nút Zalo mở khung chat Zalo theo số điện thoại người thuê và sao chép sẵn ảnh hóa đơn; bạn chỉ cần dán và gửi (Zalo không cho ứng dụng web tự gửi tin).</p>` : '<div class="muted">Tháng này chưa có hóa đơn. Hãy tạo hóa đơn trước.</div>'}`;
   d.showModal();
   $('#bic').onclick = () => d.close();
-  d.querySelectorAll('[data-bv]').forEach(x => { x.onclick = () => { d.close(); showInvoice(S.bills[m][x.dataset.bv]); }; });
+  d.querySelectorAll('[data-bv]').forEach(x => { x.onclick = () => showInvoice(S.bills[m][x.dataset.bv], true); });
   d.querySelectorAll('[data-bz]').forEach(x => { x.onclick = () => sendZalo(S.bills[m][x.dataset.bz]); });
   const all = $('#biAll'); if (!all) return;
   all.onclick = async () => {
@@ -482,12 +482,12 @@ async function bulkInvoiceDialog() {
     all.disabled = false; all.textContent = '✓ Đã lưu ' + files.length + ' ảnh';
   };
 }
-function showInvoice(b) {
+function showInvoice(b, fromList) {
   const d = $('#dlg'); inv = {blob: null, url: null, b};
   d.innerHTML = `<h2 style="margin-bottom:10px">Hóa đơn phòng ${esc(b.roomName)}</h2>
     <img id="invImg" alt="Hóa đơn" style="width:100%;border:1px solid var(--line);border-radius:10px;background:#fff">
     <p class="muted" style="font-size:12.5px;margin:6px 0">Trên iPhone: bấm "Chia sẻ / Lưu ảnh" rồi chọn "Lưu hình ảnh" hoặc gửi qua Zalo, Messenger…</p>
-    <div class="row spread"><button class="btn" id="invClose">Đóng</button>
+    <div class="row spread"><button class="btn" id="invClose">${fromList ? '‹ Quay lại danh sách' : 'Đóng'}</button>
       <div class="row"><button class="btn" id="invZalo">Zalo</button><button class="btn" id="invPrint">In</button><button class="btn primary" id="invShare">📷 Chia sẻ / Lưu ảnh</button></div></div>`;
   d.showModal();
   invoiceCanvas(b).toBlob(blob => {
