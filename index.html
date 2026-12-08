@@ -286,7 +286,7 @@ let navLast = null, navHist = [], navBack = false;
 function goBack() { const p = navHist.pop() || {tab: 'home', group: ''}; ui.tab = p.tab; ui.group = p.group; navBack = true; render(); window.scrollTo(0, 0); }
 function render() {
   if (navLast && !navBack && (navLast.tab !== ui.tab || navLast.group !== ui.group)) { navHist.push(navLast); if (navHist.length > 30) navHist.shift(); }
-  navBack = false; navLast = {tab: ui.tab, group: ui.group};
+  navBack = false; navLast = {tab: ui.tab, group: ui.group}; if (ui.tab !== 'rooms') ui.liq = false;
   const bb = $('#backBtn'); if (bb) bb.hidden = ui.tab === 'home' && !ui.group;
   const hb = $('#hback'); if (hb) hb.hidden = ui.tab === 'home' && !ui.group;
   renderNav();
@@ -442,7 +442,7 @@ $('#view').addEventListener('click', e => {
   else if (act === 'hmPrev') { ui.hm = shiftMonth(ui.hm, -1); render(); }
   else if (act === 'hmNext') { ui.hm = shiftMonth(ui.hm, 1); render(); }
   else if (act === 'newContract') newContractDialog();
-  else if (act === 'liquidate') liquidateDialog();
+  else if (act === 'liquidate') { ui.liq = true; ui.tab = 'rooms'; ui.group = ''; render(); window.scrollTo(0, 0); }
   else if (act === 'mkBills') { createBills(curMonth()); ui.month = curMonth(); ui.tab = 'bills'; render(); window.scrollTo(0, 0); }
   else if (act === 'readings') readingsDialog();
   else if (act === 'acct') acctDialog();
@@ -586,6 +586,7 @@ function viewRooms() {
   const rented = S.rooms.filter(r => r.active).length;
   const floors = [...S.floors].sort((a, b) => a - b);
   $('#view').innerHTML = `
+    ${ui.liq ? `<div class="card" style="border-left-color:#ef4444;background:color-mix(in srgb,#ef4444 10%,var(--card))"><b>Thanh lý hợp đồng</b><div class="muted">Chọn phòng cần thanh lý, bấm nút đỏ <b>⏹ Kết thúc hợp đồng</b> ở phòng đó.</div></div>` : ''}
     <div class="row spread" style="margin-bottom:12px"><span class="muted">${floors.length} tầng · ${S.rooms.length} phòng · ${rented} đang thuê</span><button class="btn primary" data-act="floorDlg">+ Thêm tầng / phòng</button></div>
     ${S.rooms.length === 0 ? `<div class="card empty">Thêm phòng vào từng tầng bên dưới, hoặc<br><br><button class="btn" data-act="sample">Thêm dữ liệu mẫu</button></div>` : ''}
     ${floors.map(f => {
@@ -593,7 +594,7 @@ function viewRooms() {
       return `<div class="row spread" style="margin:14px 0 8px"><h3 class="floorh" style="margin:0">Tầng ${f} <span class="muted" style="font-weight:400;font-size:13px">· ${rooms.length} phòng</span></h3>
         <div class="row"><button class="btn sm primary" data-act="addRoomFloor" data-floor="${f}">+ Thêm phòng</button>${rooms.length ? '' : `<button class="btn sm danger" data-act="delFloor" data-floor="${f}">Xóa tầng</button>`}</div></div>
         <div class="cards">${rooms.map(r => `
-        <div class="card">
+        <div class="card" ${ui.liq && !(activeContract(r.id) || peopleOf(r.id).length) ? 'style="opacity:.6"' : ''}>
           <div class="room-head"><div><h3>Phòng ${esc(r.name)}</h3><div class="muted">${esc(roomTenant(r).name) || 'Chưa có người thuê'}${roomTenant(r).phone ? ' · ' + esc(roomTenant(r).phone) : ''}</div></div>
           <span class="chip ${r.active ? '' : 'off'}">${r.active ? 'Đang thuê' : 'Trống'}</span></div>
           <div class="lines" style="border:0;margin:0;padding:0">
@@ -603,7 +604,7 @@ function viewRooms() {
             ${(() => { const c = activeContract(r.id); if (!c) return '<div><span>Hợp đồng</span><span class="muted">Chưa có</span></div>'; const [t, cl] = contractState(c); return `<div><span>Hợp đồng</span><span class="${cl === 'bad' ? 'bad' : cl === 'warn' ? 'warn' : 'good'}">${t}</span></div>`; })()}
             <div><span>Tiền dịch vụ</span><span>${fmt(r.mgmt != null ? r.mgmt : mgmtAmt())}</span></div>
           </div>
-          <div class="row" style="margin-top:10px"><button class="btn sm primary" data-act="roomDetail" data-room="${r.id}">👥 Người ở & hợp đồng</button><button class="btn sm" data-act="viewInv" data-room="${r.id}">👁 Xem hóa đơn</button><button class="btn sm" data-act="editRoom" data-room="${r.id}">Sửa</button>${(activeContract(r.id) || peopleOf(r.id).length) ? `<button class="btn sm danger" data-act="endContract" data-room="${r.id}">⏹ Kết thúc hợp đồng</button>` : ''}${(!activeContract(r.id) && !peopleOf(r.id).length) ? `<button class="btn sm primary" data-act="fillRoom" data-room="${r.id}">➕ Lấp phòng</button>` : ''}</div>
+          <div class="row" style="margin-top:10px"><button class="btn sm primary" data-act="roomDetail" data-room="${r.id}">👥 Người ở & hợp đồng</button><button class="btn sm" data-act="viewInv" data-room="${r.id}">👁 Xem hóa đơn</button><button class="btn sm" data-act="editRoom" data-room="${r.id}">Sửa</button>${(activeContract(r.id) || peopleOf(r.id).length) ? `<button class="btn sm danger" data-act="endContract" data-room="${r.id}" ${ui.liq ? 'style="background:#ef4444;color:#fff;border-color:#ef4444;font-weight:700"' : ''}>⏹ Kết thúc hợp đồng</button>` : ''}${(!activeContract(r.id) && !peopleOf(r.id).length) ? `<button class="btn sm primary" data-act="fillRoom" data-room="${r.id}">➕ Lấp phòng</button>` : ''}</div>
         </div>`).join('')}</div>`;
     }).join('')}`;
 }
@@ -1516,7 +1517,7 @@ function viewGroupRooms() {
           </div>
           ${ps.length ? `<details open><summary>Khách đang ở (${ps.length})</summary>${ps.map(p => `<div class="person"><b>${esc(p.name)}</b> <span class="chip ${p.tamtru === 'yes' ? '' : 'warn'}">${p.tamtru === 'yes' ? 'Đã tạm trú' : 'Chưa tạm trú'}</span>
             <div class="muted" style="font-size:13px">${[p.phone && '📞 ' + esc(p.phone), p.cccd && 'CCCD ' + esc(p.cccd), p.hometown && esc(p.hometown), p.moveIn && 'vào ở ' + fmtDate(p.moveIn)].filter(Boolean).join(' · ') || '—'}</div></div>`).join('')}</details>` : ''}
-          <div class="row" style="margin-top:10px"><button class="btn sm primary" data-act="roomDetail" data-room="${r.id}">Chi tiết / chỉnh sửa</button>${(activeContract(r.id) || peopleOf(r.id).length) ? `<button class="btn sm danger" data-act="endContract" data-room="${r.id}">⏹ Kết thúc hợp đồng</button>` : ''}${(!activeContract(r.id) && !peopleOf(r.id).length) ? `<button class="btn sm primary" data-act="fillRoom" data-room="${r.id}">➕ Lấp phòng</button>` : ''}</div></div>`;
+          <div class="row" style="margin-top:10px"><button class="btn sm primary" data-act="roomDetail" data-room="${r.id}">Chi tiết / chỉnh sửa</button>${(activeContract(r.id) || peopleOf(r.id).length) ? `<button class="btn sm danger" data-act="endContract" data-room="${r.id}" ${ui.liq ? 'style="background:#ef4444;color:#fff;border-color:#ef4444;font-weight:700"' : ''}>⏹ Kết thúc hợp đồng</button>` : ''}${(!activeContract(r.id) && !peopleOf(r.id).length) ? `<button class="btn sm primary" data-act="fillRoom" data-room="${r.id}">➕ Lấp phòng</button>` : ''}</div></div>`;
       }).join('') || '<div class="muted">Tầng này chưa có phòng.</div>'}</div>`;
   }).join('') || '<div class="card empty">Chưa có phòng nào. Vào tab Phòng để thêm.</div>');
 }
