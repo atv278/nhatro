@@ -455,7 +455,7 @@ $('#view').addEventListener('click', e => {
   else if (act === 'hmNext') { ui.hm = shiftMonth(ui.hm, 1); render(); }
   else if (act === 'newContract') newContractDialog();
   else if (act === 'liquidate') { ui.liq = true; ui.tab = 'rooms'; ui.group = ''; render(); window.scrollTo(0, 0); }
-  else if (act === 'mkBills') { ui.month = curMonth(); bulkInvoiceDialog(); }
+  else if (act === 'mkBills') { createBills(curMonth()); ui.month = curMonth(); ui.tab = 'bills'; render(); window.scrollTo(0, 0); }
   else if (act === 'readings') readingsDialog();
   else if (act === 'acct') acctDialog();
   else if (act === 'alertGo') { const al = alertsCache[Number(a.dataset.i)]; if (al) al.go(); }
@@ -1289,7 +1289,7 @@ function viewHome() {
       ${tile('building', 'Thêm tầng / phòng', 'floorDlg')}
       ${tile('docx', 'Thanh lý hợp đồng', 'liquidate', '', expiring)}
       ${tile('invoice', 'Lập phiếu thu', 'mkBills', '', missing)}
-      ${tile('receipt', 'Xem / chụp hóa đơn', 'bulkInv')}
+      ${tile('receipt', 'Lập phiếu & chụp ảnh', 'bulkInv')}
     </div>
     <h3 class="sec">Menu quản lý nhanh</h3><p class="secsub">Một số lối tắt để truy cập nhanh</p>
     <div class="tg">
