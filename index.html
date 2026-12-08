@@ -1276,7 +1276,7 @@ function newContractDialog(pre) {
   const free = S.people.filter(p => !p.roomId || p.moveOut).sort((a, b) => nat(a.name, b.name));
   const floors = [...new Set(vac.map(r => r.floor))];
   const sumTxt = floors.length ? floors.map(f => `Tầng ${f}: ${vac.filter(r => r.floor === f).length}/${all.filter(r => r.floor === f).length}`).join(' · ') : '';
-  d.innerHTML = `<form method="dialog" id="ncf"><h2 style="margin-bottom:4px">Lập hợp đồng mới</h2>
+  d.innerHTML = `<form method="dialog" id="ncf"><div style="position:sticky;top:-18px;z-index:3;background:var(--card);margin:-18px -18px 8px;padding:12px 18px 8px;border-bottom:1px solid var(--line)"><button type="button" class="btn sm" id="ncb">‹ Quay lại</button></div><h2 style="margin-bottom:4px">Lập hợp đồng mới</h2>
     <div class="muted" style="margin-bottom:10px">Còn <b>${vac.length}</b>/${all.length} phòng trống${sumTxt ? ' · ' + sumTxt : ''}</div>
     ${vac.length ? `<h3 style="margin:6px 0">1. Chọn phòng trống <span class="muted" style="font-weight:400;font-size:13px">(cuộn để xem thêm)</span></h3>
     <div class="row" style="gap:6px;margin-bottom:6px"><button type="button" class="btn sm primary" data-rf="all">Tất cả ${all.length}</button><button type="button" class="btn sm" data-rf="vac">🟢 Trống ${vac.length}</button><button type="button" class="btn sm" data-rf="occ">🔴 Đã ở ${all.length - vac.length}</button></div>
@@ -1306,7 +1306,12 @@ function newContractDialog(pre) {
     </div>` : '<div class="muted" style="margin:10px 0">Không còn phòng trống. Hãy thêm phòng mới hoặc thanh lý hợp đồng.</div>'}
     <div class="row spread" style="margin-top:16px"><button type="button" class="btn" id="ncc">Hủy</button>${vac.length ? '<button class="btn primary">Tạo hợp đồng</button>' : '<button type="button" class="btn primary" id="ncadd">Thêm phòng</button>'}</div></form>`;
   d.showModal();
-  $('#ncc').onclick = () => d.close();
+  let dirty = false; const ask = () => !dirty || confirm('Bạn đã nhập dữ liệu. Bạn có muốn hủy thêm khách hàng / hợp đồng này không? Dữ liệu đã nhập sẽ bị xóa.');
+  const back = () => { if (ask()) { dirty = false; d.dataset.guard = ''; d.close(); } };
+  $('#ncc').onclick = back; $('#ncb').onclick = back;
+  d.dataset.guard = 'nc'; d._ncAsk = ask;
+  if (!d._guarded) { d._guarded = true; d.addEventListener('cancel', e => { if (d.dataset.guard === 'nc' && d._ncAsk && !d._ncAsk()) e.preventDefault(); }); d.addEventListener('close', () => { d.dataset.guard = ''; }); }
+  $('#ncf').addEventListener('input', () => { dirty = true; }); $('#ncf').addEventListener('change', e => { if (e.target.name !== 'rid') dirty = true; });
   { const ck = d.querySelector('#ncl input:checked'); if (ck) ck.closest('label').scrollIntoView({block: 'nearest'}); }
   if (!vac.length) { $('#ncadd').onclick = () => { d.close(); floorDialog(); }; return; }
   const sync = () => { const nw = !$('#ncp').value; $('#ncn').style.display = nw ? '' : 'none'; $('#ncn').querySelector('[name=name]').required = nw; };
