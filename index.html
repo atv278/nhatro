@@ -78,6 +78,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 header{background:var(--card)}
 .iconbtn{position:relative;border:0;background:none;color:var(--ink);width:40px;height:40px;border-radius:50%;display:grid;place-items:center;cursor:pointer;padding:0;font:inherit}
 .iconbtn[hidden]{display:none}
+#hback[hidden]{display:none}
 .iconbtn svg{width:23px;height:23px}
 .iconbtn .badge{position:absolute;top:2px;right:0;background:#f97316;color:#fff;font:700 10px/1 sans-serif;font-style:normal;min-width:16px;height:16px;border-radius:99px;display:grid;place-items:center;padding:0 4px}
 .avatar{border:1.5px solid var(--line);font-weight:700;color:var(--brand);width:36px;height:36px;margin-left:4px}
@@ -153,7 +154,7 @@ nav button.on svg{filter:drop-shadow(0 2px 4px rgba(236,72,153,.5))}
 </style>
 </head>
 <body>
-<header><div class="row spread" style="flex-wrap:nowrap"><div class="row" style="gap:6px;flex-wrap:nowrap;min-width:0"><button class="iconbtn" id="backBtn" data-act="back" aria-label="Quay lại" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><button class="iconbtn" id="hmenu" data-act="menuBtn" aria-label="Menu"></button><h1 id="title" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Trang chủ</h1></div><div id="sub" class="row" style="gap:2px;flex-wrap:nowrap"></div></div></header>
+<header><div class="row spread" style="flex-wrap:nowrap"><div class="row" style="gap:6px;flex-wrap:nowrap;min-width:0"><button class="iconbtn" id="backBtn" data-act="back" aria-label="Quay lại" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><button class="iconbtn" id="hmenu" data-act="menuBtn" aria-label="Menu"></button><h1 id="title" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Trang chủ</h1></div><div id="sub" class="row" style="gap:2px;flex-wrap:nowrap"></div></div><div id="hback" hidden style="padding:6px 0 2px"><button type="button" class="btn sm" data-act="back" style="background:rgba(255,255,255,.2);color:#fff;border-color:rgba(255,255,255,.55);font-weight:600">‹ Quay lại trang trước</button></div></header>
 <main id="view"></main>
 <nav id="nav"></nav>
 <div id="gate"></div>
@@ -274,6 +275,7 @@ function render() {
   if (navLast && !navBack && (navLast.tab !== ui.tab || navLast.group !== ui.group)) { navHist.push(navLast); if (navHist.length > 30) navHist.shift(); }
   navBack = false; navLast = {tab: ui.tab, group: ui.group};
   const bb = $('#backBtn'); if (bb) bb.hidden = ui.tab === 'home' && !ui.group;
+  const hb = $('#hback'); if (hb) hb.hidden = ui.tab === 'home' && !ui.group;
   renderNav();
   $('#title').textContent = ui.tab === 'home' ? (S.house || 'Nhà trọ') : (TABS.find(x => x[0] === ui.tab) || [0, 0, {revenue: 'Doanh thu', settings: 'Cài đặt'}[ui.tab]])[2];
   paintWho();
@@ -839,6 +841,22 @@ function personDialog(pid, rid) {
     if (o.roomId && !o.moveIn) o.moveIn = today();
     if (!pid) S.people.push(o);
     afterChange();
+  };
+}
+/* Nút quay lại tự động cho mọi cửa sổ (trừ cửa sổ đã có sẵn) */
+{ const sm = HTMLDialogElement.prototype.showModal;
+  HTMLDialogElement.prototype.showModal = function () {
+    sm.call(this);
+    if (this.id === 'dlg' || this.id === 'dlg2') {
+      const old = this.querySelector('.dbk'); if (old) old.remove();
+      if (!this.querySelector('#ncb')) {
+        const b = document.createElement('div'); b.className = 'dbk';
+        b.style.cssText = 'position:sticky;top:-18px;z-index:3;background:var(--card);margin:-18px -18px 8px;padding:12px 18px 8px;border-bottom:1px solid var(--line)';
+        b.innerHTML = '<button type="button" class="btn sm">‹ Quay lại</button>';
+        b.firstChild.onclick = () => this.close();
+        this.insertBefore(b, this.firstChild);
+      }
+    }
   };
 }
 /* ---------- Nhập danh sách khách từ Excel ---------- */
