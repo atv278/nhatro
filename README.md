@@ -9,6 +9,7 @@
 - `js/contracts/` — Hợp đồng (lập mới, kết thúc, thanh lý)
 - `js/bills/` — Nhập số điện & chốt số (tab "Nhập số"), tính tiền
 - `js/invoices/` — Hóa đơn (xem, chụp ảnh, ZIP, Zalo)
+- `js/paid/` — Tab Đã thu tiền
 - `js/revenue/` — Doanh thu
 - `js/settings/` — Cài đặt, tài khoản
 

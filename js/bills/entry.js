@@ -1,6 +1,6 @@
 'use strict';
 /* ---------- Bills ---------- */
-const repaintBills = () => ui.tab === 'invoices' ? viewInvoices() : viewBills();
+const repaintBills = () => ui.tab === 'invoices' ? viewInvoices() : ui.tab === 'paid' ? viewPaid() : viewBills();
 function viewBills() {
   const m = ui.month;
   const missing = S.rooms.filter(r => isOcc(r) && !(S.bills[m] || {})[r.id]).length;
@@ -25,16 +25,25 @@ function floorGroups(bs) {
   return fl.map(f => `<h3 class="floorh">${floorLbl(f)}</h3><div class="cards">${bs.filter(b => floorOf(b) === f).map(billCard).join('')}</div>`).join('');
 }
 function billCard(b) {
-  const id = b.roomId;
+  const id = b.roomId, lk = isLocked(b), dis = lk ? 'disabled' : '', rm = roomOf(id), who = rm ? roomTenant(rm) : {name: b.tenant, phone: b.phone};
+  const nm = who.name || b.tenant, ph = who.phone || b.phone;
+  const inp = (l, f, v, t = 'number') => `<div><label>${l}</label><input type="${t}" ${t === 'number' ? 'inputmode="numeric" min="0"' : ''} data-f="${f}" value="${esc(v ?? '')}" ${dis}></div>`;
   return `<div class="card" data-room="${id}">
     <div class="room-head">
-      <div><h3>Phòng ${esc(b.roomName)} <span class="chip">${floorLbl(floorOf(b))}</span></h3><div class="muted">${esc(b.tenant) || '—'}${b.phone ? ' · ' + esc(b.phone) : ''}</div></div>
+      <div><h3>Phòng ${esc(b.roomName)} <span class="chip">${floorLbl(floorOf(b))}</span></h3><div class="muted">${esc(nm) || '—'}${ph ? ' · ' + esc(ph) : ''}</div></div>
       <div><div class="total" data-out="total"></div><div class="muted" style="text-align:right;font-size:12px" data-out="state"></div></div>
     </div>
+    <div class="muted" style="font-size:12.5px;margin:2px 0 8px">Kỳ tính tiền: từ 01/${ui.month.slice(5)}/${ui.month.slice(0, 4)} (đầu tháng)</div>
+    <div style="font-weight:600;margin-bottom:4px">Giá & chi phí</div>
     <div class="f">
-      <div><label>Số điện cũ</label><input type="number" inputmode="decimal" min="0" data-f="old" value="${b.old ?? ''}" ${isLocked(b) ? 'disabled' : ''}></div>
-      <div><label>Số điện mới</label><input type="number" inputmode="decimal" min="0" data-f="new" value="${b.new ?? ''}" placeholder="nhập số mới" ${isLocked(b) ? 'disabled' : ''}></div>
-      <div><label>Số người</label><input type="number" inputmode="numeric" min="0" data-f="people" value="${b.people ?? 0}"></div>
+      ${inp('Tiền phòng', 'rent', b.rent ?? 0)}${inp('Giá điện / kWh', 'elecPrice', b.elecPrice ?? 0)}${inp('Nước / người', 'waterPrice', b.waterPrice ?? 0)}
+      ${inp('Số người', 'people', b.people ?? 0)}${inp('Tiền dịch vụ', 'mgmt', b.mgmt ?? 0)}${inp('Số xe gửi', 'bikes', rm ? rm.bikes ?? 0 : 0)}
+      ${inp('Chi phí phát sinh khác', 'extra', b.extra ?? 0)}${inp('Nội dung phát sinh', 'extraNote', b.extraNote, 'text')}
+    </div>
+    <div style="font-weight:600;margin:10px 0 4px">Số điện</div>
+    <div class="f">
+      <div><label>Số điện cũ</label><input type="number" inputmode="decimal" min="0" data-f="old" value="${b.old ?? ''}" ${dis}></div>
+      <div><label>Số điện mới</label><input type="number" inputmode="decimal" min="0" data-f="new" value="${b.new ?? ''}" placeholder="nhập số mới" ${dis}></div>
     </div>
     ${(() => { const pv = prevBillOf(id, ui.month); return pv ? `<div class="muted" style="font-size:12.5px;margin:4px 0 0">Tháng trước (${monthLabel(pv.m)}): số cũ ${fmtN(pv.b.old)} → số mới ${pv.b.new == null ? '—' : fmtN(pv.b.new)}</div>` : ''; })()}
     <div class="lines">
@@ -47,22 +56,9 @@ function billCard(b) {
       <div data-out-svc style="display:block;padding:0"></div>
     </div>
     <div class="row spread" style="margin-top:10px">
-      <div class="muted" data-out="state"></div>
-      ${isLocked(b) ? `<div class="row" style="gap:6px"><button class="btn sm" data-act="unlockBill" data-room="${id}">🔓 Mở chốt</button><button class="btn sm primary" data-act="invoice" data-room="${id}">👁 Xem hóa đơn</button></div>` : `<button class="btn sm primary" data-act="lockBill" data-room="${id}">🔒 Chốt số</button>`}
+      ${lk ? `<button class="btn sm" data-act="unlockBill" data-room="${id}">🔓 Mở chốt</button>` : `<button class="btn sm danger" data-act="delBill" data-room="${id}">Xóa hóa đơn này</button>`}
+      ${lk ? `<span class="muted" style="font-size:12.5px">Đã chốt, xem ở tab Hóa đơn</span>` : `<button class="btn sm primary" data-act="lockBill" data-room="${id}">🔒 Chốt số</button>`}
     </div>
-    <details><summary>Chỉnh giá / chi phí phát sinh / người thuê</summary>
-      <div class="f" style="margin-top:8px">
-        <div><label>Tên người thuê</label><input type="text" data-f="tenant" value="${esc(b.tenant)}"></div>
-        <div><label>Số điện thoại</label><input type="tel" data-f="phone" value="${esc(b.phone)}"></div>
-        <div><label>Tiền phòng</label><input type="number" inputmode="numeric" data-f="rent" value="${b.rent ?? 0}"></div>
-        <div><label>Giá điện / kWh</label><input type="number" inputmode="numeric" data-f="elecPrice" value="${b.elecPrice ?? 0}"></div>
-        <div><label>Nước / người</label><input type="number" inputmode="numeric" data-f="waterPrice" value="${b.waterPrice ?? 0}"></div>
-        <div><label>Tiền dịch vụ</label><input type="number" inputmode="numeric" data-f="mgmt" value="${b.mgmt ?? 0}"></div>
-        <div><label>Chi phí phát sinh khác</label><input type="number" inputmode="numeric" data-f="extra" value="${b.extra ?? 0}"></div>
-        <div><label>Nội dung phát sinh</label><input type="text" data-f="extraNote" value="${esc(b.extraNote)}"></div>
-      </div>
-      <button class="btn sm danger" style="margin-top:10px" data-act="delBill" data-room="${id}">Xóa hóa đơn này</button>
-    </details>
   </div>`;
 }
 function paintCard(card) {
@@ -80,7 +76,7 @@ function paintCard(card) {
   set('extra', fmt(b.extra));
   const sv = card.querySelector('[data-out-svc]'); if (sv) sv.innerHTML = (b.svc || []).map(x => `<div style="display:flex;justify-content:space-between;gap:10px"><span>${esc(x.name)} (${fmtN(x.qty)} ${esc(x.unit)} × ${fmtN(x.price)})</span><span>${fmt(x.amount)}</span></div>`).join('');
   card.querySelector('[data-out-row="extra"]').style.display = b.extra ? '' : 'none';
-  set('state', c.bad ? 'Số mới nhỏ hơn số cũ!' : isLocked(b) ? '🔒 Đã chốt số' : 'Chưa chốt số', c.bad ? 'bad' : isLocked(b) ? 'good' : 'warn');
+  set('state', c.bad ? 'Số mới nhỏ hơn số cũ!' : b.paid ? '✓ Đã thu tiền' : isLocked(b) ? '🔒 Đã chốt số' : 'Chưa chốt số', c.bad ? 'bad' : isLocked(b) ? 'good' : 'warn');
 }
 function updateSummary() {
   const box = $('#sum'); if (!box) return;
@@ -125,7 +121,9 @@ $('#view').addEventListener('input', e => {
   const f = t.dataset.f, card = t.closest('.card[data-room]');
   if (ui.tab !== 'bills' || !f || !card) return;
   const b = S.bills[ui.month][card.dataset.room];
-  if (f === 'extraNote' || f === 'tenant' || f === 'phone') b[f] = t.value;
+  if (isLocked(b)) return;
+  if (f === 'bikes') { const r = roomOf(b.roomId); if (r) { r.bikes = num(t.value) || 0; b.svc = svcSnap(r); } }
+  else if (f === 'extraNote') b[f] = t.value;
   else if (f === 'new') { b.new = num(t.value); carryReading(ui.month, b); }
   else b[f] = num(t.value) ?? 0;
   save(); updateSummary();
@@ -144,6 +142,7 @@ $('#view').addEventListener('click', e => {
     if (act === 'lockBill') {
       if (b.new == null) { alert('Hãy nhập số điện mới trước khi chốt số.'); return; }
       if (calc(b).bad) { alert('Số điện mới đang nhỏ hơn số cũ. Hãy kiểm tra lại trước khi chốt.'); return; }
+      { const rm = roomOf(b.roomId), w = rm ? roomTenant(rm) : null; if (w && w.name) { b.tenant = w.name; b.phone = w.phone; } }
       b.locked = true; b.lockedAt = today(); carryReading(ui.month, b);
     } else { if (b.paid && !confirm('Phòng này đã thu tiền. Vẫn mở chốt để sửa?')) return; b.locked = false; }
     save(); card.outerHTML = billCard(b); updateSummary();

@@ -74,8 +74,9 @@ function personDialog(pid, rid) {
   const d = $('#dlg2');
   d.innerHTML = `<form method="dialog" id="pf2"><h2 style="margin-bottom:12px">${pid ? 'Sửa thông tin khách' : 'Thêm khách'}</h2>
     <div class="f">
-      <div><label>Họ và tên *</label><input name="name" required value="${esc(p.name)}"></div>
-      <div><label>Số điện thoại</label><input name="phone" type="tel" value="${esc(p.phone)}"></div>
+      ${(() => { const lk = pid && S.contracts.some(c => !c.ended && c.tenantId === pid); return lk ? `<div><label>Họ và tên (người thuê, không sửa khi còn hợp đồng)</label><input name="name" required readonly value="${esc(p.name)}"></div>
+      <div><label>Số điện thoại (gắn với hợp đồng)</label><input name="phone" type="tel" readonly value="${esc(p.phone)}"></div>` : `<div><label>Họ và tên *</label><input name="name" required value="${esc(p.name)}"></div>
+      <div><label>Số điện thoại</label><input name="phone" type="tel" value="${esc(p.phone)}"></div>`; })()}
       <div><label>Số CCCD / CMND</label><input name="cccd" inputmode="numeric" value="${esc(p.cccd)}"></div>
       <div><label>Ngày sinh</label><input name="dob" type="date" value="${esc(p.dob)}"></div>
       <div><label>Quê quán</label><input name="hometown" value="${esc(p.hometown)}"></div>

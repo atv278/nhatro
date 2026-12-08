@@ -4,7 +4,7 @@ let inv = {blob: null, url: null, b: null};
 function invoiceCanvas(b, month) {
   month = month || ui.month;
   const c = calc(b), W = 760, P = 36, house = S.house || 'Nhà trọ';
-  const rows = [['Tiền phòng', '', fmt(b.rent)],
+  const rows = [['Tiền phòng', 'Tính từ đầu tháng (01/' + month.slice(5) + '/' + month.slice(0, 4) + ')', fmt(b.rent)],
     ['Tiền điện', b.new == null ? 'Chưa chốt số điện' : `Số cũ ${fmtN(b.old)} → Số mới ${fmtN(b.new)} = ${fmtN(c.kwh)} kWh × ${fmtN(b.elecPrice)} VNĐ/kWh`, fmt(c.elec)],
     ['Tiền nước', `${b.people} người × ${fmtN(b.waterPrice)} VNĐ`, fmt(c.water)],
     ['Tiền dịch vụ', '', fmt(b.mgmt)]];

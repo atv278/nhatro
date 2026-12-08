@@ -15,6 +15,7 @@ function normalize(d) {
   d.settings.units = Object.assign({elec: 'KWh', water: 'Người', mgmt: 'Tháng', extra: 'Tháng'}, d.settings.units || {});
   d.settings.qty = Object.assign({mgmt: 1, extra: 1}, d.settings.qty || {});
   if (d.settings.rent == null) d.settings.rent = 0; if (d.settings.extra == null) d.settings.extra = 0; if (d.settings.extraNote == null) d.settings.extraNote = '';
+  if (!d.settings.xeInit) { d.settings.xeInit = true; if (!d.settings.services.some(x => x.id === 'xe' || /gửi xe|giữ xe/i.test(x.name || ''))) d.settings.services.push({id: 'xe', name: 'Gửi xe', price: 0, qty: 1, unit: 'Xe', perRoom: true}); }
   d.people = d.people || []; d.contracts = d.contracts || [];
   d.rooms.forEach(r => { if (r.floor == null || r.floor === '') r.floor = 1; });
   if (!d.floors || !d.floors.length) d.floors = [...new Set(d.rooms.map(r => r.floor))].sort((a, b) => a - b);

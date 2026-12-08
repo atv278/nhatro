@@ -108,7 +108,7 @@ function newContractDialog(pre) {
   const mk = k => ({rent: {k: 'rent', name: 'Tiền phòng', price: 0}, elec: {k: 'elec', name: 'Tiền điện', price: S.settings.elec, unit: U.elec, start: 0},
     water: {k: 'water', name: 'Tiền nước (người)', price: S.settings.water, unit: U.water, qty: 1}, mgmt: {k: 'mgmt', name: 'Dịch vụ chung (rác, wifi, máy giặt…)', price: S.settings.mgmt || 0, qty: Q.mgmt, unit: U.mgmt},
     extra: {k: 'extra', name: 'Chi phí khác', price: S.settings.extra || 0, qty: Q.extra, unit: U.extra, note: S.settings.extraNote || ''}})[k];
-  const sv = ['rent', 'elec', 'water', 'mgmt', 'extra'].filter(k => !hidden.includes(k)).map(mk).concat((S.settings.services || []).map(x => ({k: 'c', id: x.id, name: x.name, price: x.price, qty: x.qty || 1, unit: x.unit || 'Tháng'})));
+  const sv = ['rent', 'elec', 'water', 'mgmt', 'extra'].filter(k => !hidden.includes(k)).map(mk).concat((S.settings.services || []).map(x => ({k: 'c', id: x.id, name: x.name, price: x.price, qty: x.qty || 1, unit: x.unit || 'Tháng', perRoom: !!x.perRoom})));
   const roomLbl = () => { const r = roomOf($('#ncf').rid.value); return r ? floorLbl(r.floor) + ' · P.' + r.name : ''; };
   const unitSel = (i, cur) => { const o = ['Tháng', 'Người', 'Xe']; if (cur && !o.includes(cur)) o.push(cur); return `<select data-i="${i}" data-p="unit" style="width:auto;margin:0">${o.map(x => `<option ${x === cur ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>`; };
   const rowH = (r, i) => {
@@ -135,7 +135,7 @@ function newContractDialog(pre) {
     const rs = $('#svRes'); if (rs) rs.onclick = () => { hidden.forEach(k => sv.splice(Math.min(sv.length, 5), 0, mk(k))); hidden = []; draw(); };
   };
   const fillRoom = () => { const f = $('#ncf'), r = roomOf(f.rid.value); if (!r) return; const rent = sv.find(x => x.k === 'rent'), el = sv.find(x => x.k === 'elec'), w = sv.find(x => x.k === 'water');
-    if (rent) rent.price = r.rent || S.settings.rent || 0; if (el) el.start = r.startReading || 0; if (w) w.qty = Math.max(1, r.people || 1); draw(); };
+    if (rent) rent.price = r.rent || S.settings.rent || 0; if (el) el.start = r.startReading || 0; if (w) w.qty = Math.max(1, r.people || 1); sv.filter(x => x.perRoom).forEach(x => { x.qty = r.bikes || 0; }); draw(); };
   $('#svBox').addEventListener('input', e => { const t = e.target, i = t.dataset.i; if (i == null) return; const r = sv[Number(i)], p = t.dataset.p; if (!r) return; r[p] = p === 'price' ? parseMoney(t.value) : (p === 'qty' || p === 'start') ? (t.value === '' ? '' : Number(t.value)) : t.value; });
   $('#svBox').addEventListener('click', e => { const x = e.target.closest('[data-sx]'); if (!x) return; const i = Number(x.dataset.sx), r = sv[i]; if (!r) return; if (r.k !== 'c' && !hidden.includes(r.k)) hidden.push(r.k); sv.splice(i, 1); draw(); });
   $('#svEdit').onclick = () => { edit = !edit; draw(); };
@@ -152,12 +152,13 @@ function newContractDialog(pre) {
     const g1 = k => sv.find(x => x.k === k), has = k => !!g1(k);
     const rent = has('rent') ? g1('rent').price : 0, elec = has('elec') ? g1('elec').price : S.settings.elec;
     r.startReading = has('elec') ? (Number(g1('elec').start) || 0) : 0;
-    const m = curMonth(), upd = (rm, b) => { if (!b || b.paid) return; b.rent = rm.rent || 0; b.elecPrice = rm.elecPrice != null ? rm.elecPrice : S.settings.elec; b.mgmt = rm.mgmt != null ? rm.mgmt : mgmtAmt(); b.extra = rm.extra != null ? rm.extra : extraAmt(); b.extraNote = rm.extra != null ? (rm.extraNote || '') : (S.settings.extraNote || ''); b.waterPrice = S.settings.water; b.svc = svcSnap(); if (b.new == null && prevReading(rm.id, m) == null) b.old = rm.startReading || 0; };
+    const m = curMonth(), upd = (rm, b) => { if (!b || b.paid) return; b.rent = rm.rent || 0; b.elecPrice = rm.elecPrice != null ? rm.elecPrice : S.settings.elec; b.mgmt = rm.mgmt != null ? rm.mgmt : mgmtAmt(); b.extra = rm.extra != null ? rm.extra : extraAmt(); b.extraNote = rm.extra != null ? (rm.extraNote || '') : (S.settings.extraNote || ''); b.waterPrice = S.settings.water; b.svc = svcSnap(rm); if (b.new == null && prevReading(rm.id, m) == null) b.old = rm.startReading || 0; };
     const st = S.settings;
     Object.assign(st, {rent, elec, water: has('water') ? g1('water').price : 0, mgmt: has('mgmt') ? g1('mgmt').price : 0, extra: has('extra') ? g1('extra').price : 0, extraNote: has('extra') ? (g1('extra').note || '').trim() : '', hidden: [...hidden]});
     st.units = {elec: has('elec') ? (g1('elec').unit || 'KWh') : U.elec, water: has('water') ? (g1('water').unit || 'Người') : U.water, mgmt: has('mgmt') ? (g1('mgmt').unit || 'Tháng') : U.mgmt, extra: has('extra') ? (g1('extra').unit || 'Tháng') : U.extra};
     st.qty = {mgmt: has('mgmt') ? (Number(g1('mgmt').qty) || 1) : 1, extra: has('extra') ? (Number(g1('extra').qty) || 1) : 1};
-    st.services = sv.filter(x => x.k === 'c' && x.name.trim()).map(x => ({id: x.id, name: x.name.trim(), price: x.price || 0, qty: Number(x.qty) || 1, unit: (x.unit || '').trim() || 'Tháng'}));
+    const xr = sv.find(x => x.perRoom); if (xr) r.bikes = Number(xr.qty) || 0;
+    st.services = sv.filter(x => x.k === 'c' && x.name.trim()).map(x => ({id: x.id, name: x.name.trim(), price: x.price || 0, qty: x.perRoom ? 1 : (Number(x.qty) || 1), unit: (x.unit || '').trim() || 'Tháng', perRoom: !!x.perRoom}));
     S.rooms.forEach(x => { x.mgmt = null; x.elecPrice = null; x.extra = null; x.extraNote = ''; });
     r.rent = rent; if (has('water')) r.people = Math.max(0, Number(g1('water').qty) || 0);
     S.rooms.forEach(x => upd(x, (S.bills[m] || {})[x.id]));

@@ -135,3 +135,6 @@ nav button.on svg{filter:drop-shadow(0 2px 4px rgba(236,72,153,.5))}
 .tile svg{background:linear-gradient(135deg,rgba(99,102,241,.5),rgba(236,72,153,.4))}
 .tile:nth-child(2) svg{background:linear-gradient(135deg,rgba(16,185,129,.5),rgba(245,158,11,.45))}
 .tile:nth-child(3) svg{background:linear-gradient(135deg,rgba(6,182,212,.5),rgba(139,92,246,.45))}
+
+nav button{font-size:10.5px;padding-left:0;padding-right:0}
+nav button svg{width:21px;height:21px}

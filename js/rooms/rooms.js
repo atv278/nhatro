@@ -37,8 +37,10 @@ function roomDialog(id, floor) {
       <div><label>Giá phòng / tháng</label><input name="rent" type="number" inputmode="numeric" min="0" value="${r.rent}"></div>
       <div><label>Số người ở (tự tính nếu đã nhập danh sách người ở)</label><input name="people" type="number" inputmode="numeric" min="0" value="${r.people}"></div>
       <div><label>Tiền dịch vụ (trống = mặc định)</label><input name="mgmt" type="number" inputmode="numeric" min="0" value="${r.mgmt ?? ''}" placeholder="${S.settings.mgmt}"></div>
-      <div><label>Người thuê</label><input name="tenant" value="${esc(r.tenant)}"></div>
-      <div><label>Số điện thoại</label><input name="phone" type="tel" value="${esc(r.phone)}"></div>
+      ${(() => { const lk = id && activeContract(id), t = id ? roomTenant(r) : {name: r.tenant, phone: r.phone}; return lk ? `<div><label>Người thuê (gắn với hợp đồng, không sửa)</label><input value="${esc(t.name)}" readonly></div>
+      <div><label>Số điện thoại (gắn với hợp đồng)</label><input value="${esc(t.phone)}" readonly></div>` : `<div><label>Người thuê</label><input name="tenant" value="${esc(r.tenant)}"></div>
+      <div><label>Số điện thoại</label><input name="phone" type="tel" value="${esc(r.phone)}"></div>`; })()}
+      <div><label>Số xe gửi (tính tiền gửi xe)</label><input name="bikes" type="number" inputmode="numeric" min="0" value="${r.bikes ?? 0}"></div>
       <div><label>Số điện ban đầu</label><input name="startReading" type="number" inputmode="decimal" min="0" value="${r.startReading ?? 0}"></div>
       <div><label>Trạng thái</label><select name="active"><option value="1" ${r.active ? 'selected' : ''}>Đang thuê</option><option value="0" ${!r.active ? 'selected' : ''}>Trống</option></select></div>
     </div>
@@ -52,9 +54,11 @@ function roomDialog(id, floor) {
   $('#rf').onsubmit = () => {
     const f = new FormData($('#rf')), o = id ? S.rooms.find(x => x.id === id) : {id: uid()};
     Object.assign(o, {floor: Number(f.get('floor')), name: f.get('name').trim(), rent: num(f.get('rent')) ?? 0, people: num(f.get('people')) ?? 0,
-      mgmt: num(f.get('mgmt')), tenant: f.get('tenant').trim(), phone: f.get('phone').trim(),
+      mgmt: num(f.get('mgmt')), bikes: num(f.get('bikes')) ?? 0,
       startReading: num(f.get('startReading')) ?? 0, active: f.get('active') === '1'});
+    if (f.get('tenant') != null) { o.tenant = f.get('tenant').trim(); o.phone = (f.get('phone') || '').trim(); }
     if (!id) S.rooms.push(o);
+    const mb = (S.bills[curMonth()] || {})[o.id]; if (mb && !isLocked(mb)) mb.svc = svcSnap(o);
     save(); viewRooms();
   };
 }

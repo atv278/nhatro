@@ -28,7 +28,7 @@ function prevReading(roomId, month) {
 }
 const mgmtAmt = () => (S.settings.mgmt || 0) * (S.settings.qty.mgmt || 1);
 const extraAmt = () => (S.settings.extra || 0) * (S.settings.qty.extra || 1);
-const svcSnap = () => (S.settings.services || []).filter(x => x.name).map(x => ({name: x.name, price: x.price || 0, qty: x.qty || 1, unit: x.unit || '', amount: (x.price || 0) * (x.qty || 1)}));
+const svcSnap = r => (S.settings.services || []).filter(x => x.name).map(x => { const q = x.perRoom ? ((r && r.bikes) || 0) : (x.qty || 1); return {name: x.name, price: x.price || 0, qty: q, unit: x.unit || '', amount: (x.price || 0) * q}; }).filter(x => x.qty > 0);
 function makeBill(r, month) {
   const old = prevReading(r.id, month);
   return {
@@ -36,7 +36,7 @@ function makeBill(r, month) {
     old: old != null ? old : (r.startReading || 0), new: null,
     people: roomPeople(r), rent: r.rent || 0,
     elecPrice: r.elecPrice != null ? r.elecPrice : S.settings.elec, waterPrice: S.settings.water,
-    mgmt: r.mgmt != null ? r.mgmt : mgmtAmt(), svc: svcSnap(),
+    mgmt: r.mgmt != null ? r.mgmt : mgmtAmt(), svc: svcSnap(r),
     extra: r.extra != null ? r.extra : extraAmt(), extraNote: r.extra != null ? (r.extraNote || '') : (S.settings.extraNote || ''), paid: false
   };
 }
