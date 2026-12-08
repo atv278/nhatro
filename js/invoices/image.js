@@ -3,40 +3,68 @@
 let inv = {blob: null, url: null, b: null};
 function invoiceCanvas(b, month) {
   month = month || ui.month;
-  const c = calc(b), W = 760, P = 36, house = S.house || 'Nhà trọ';
-  const rows = [['Tiền phòng', '', fmt(b.rent)],
-    ['Tiền điện', b.new == null ? 'Chưa chốt số điện' : `Số cũ ${fmtN(b.old)} → Số mới ${fmtN(b.new)} = ${fmtN(c.kwh)} kWh × ${fmtN(b.elecPrice)} VNĐ/kWh`, fmt(c.elec)],
-    ['Tiền nước', `${fmtN(b.people)} ${bWaterU(b)} × ${fmtN(b.waterPrice)} VNĐ`, fmt(c.water)],
-    ['Tiền dịch vụ', mgmtTxt(b) + ' VNĐ', fmt(b.mgmt)]];
-  svcShown(b).forEach(x => rows.push([x.name, `${fmtN(x.qty)} ${x.unit} × ${fmtN(x.price)} VNĐ`, fmt(x.amount)]));
-  if (b.extra) rows.push(['Chi phí phát sinh khác', b.extraNote || '', fmt(b.extra)]);
-  const H = 250 + rows.length * 66 + 120, k = 2;
+  const c = calc(b), house = S.house || 'Nhà trọ', d = n => fmtN(n) + 'đ';
+  const [yy, mm] = month.split('-').map(Number), days = new Date(yy, mm, 0).getDate();
+  const p2 = n => String(n).padStart(2, '0'), nx = new Date(yy, mm, 1);
+  const R = bRent(b), M = bMgmt(b), rentIsMonth = true;
+  // mỗi dòng: [khoản thu, đơn giá, [dòng sử dụng...], thành tiền]
+  const rows = [
+    ['Tiền phòng', d(b.rent) + '/tháng', [days + ' Ngày', `01/${p2(mm)}/${yy} - 01/${p2(nx.getMonth() + 1)}/${nx.getFullYear()}`], b.rent],
+    ['Tiền điện', d(b.elecPrice) + '/KWh', b.new == null ? ['Chưa chốt số điện'] : [fmtN(c.kwh) + ' KWh', `Số cũ: ${b.old}, Số mới: ${b.new}`], c.elec],
+    ['Tiền nước (người)', d(b.waterPrice) + '/' + bWaterU(b), [fmtN(b.people) + ' ' + bWaterU(b)], c.water],
+    ['Dịch vụ', d(M.p) + '/' + M.u, [fmtN(M.q) + ' ' + M.u], b.mgmt]
+  ];
+  svcShown(b).forEach(x => rows.push([x.name, d(x.price) + '/' + x.unit, [fmtN(x.qty) + ' ' + x.unit], x.amount]));
+  if (b.extra) rows.push(['Chi phí khác' + (b.extraNote ? ' (' + b.extraNote + ')' : ''), '', [''], b.extra]);
+  const remain = b.paid ? 0 : c.total;
+  const W = 1100, P = 40, k = 2, F = '"Times New Roman",Times,"Noto Serif",serif', SS = '"Times New Roman",Times,serif';
+  const col = [P, P + 270, P + 560, P + 860, W - P]; // 4 cột
+  const rowH = r => Math.max(46, 18 + r[2].length * 28);
+  const hdrH = 36, totH = 40;
+  const tableH = hdrH + rows.reduce((a, r) => a + rowH(r), 0) + totH * 2;
+  const H = 110 + 70 + tableH + 190;
   const cv = document.createElement('canvas'); cv.width = W * k; cv.height = H * k;
   const g = cv.getContext('2d'); g.scale(k, k);
-  const F = '-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif';
   g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
-  g.fillStyle = '#4f46e5'; g.fillRect(0, 0, W, 104);
-  g.fillStyle = '#fff'; g.textAlign = 'center';
-  g.font = `700 28px ${F}`; g.fillText(house.toUpperCase(), W / 2, 46, W - 2 * P);
-  g.font = `500 18px ${F}`; g.fillText('HÓA ĐƠN TIỀN PHÒNG — ' + monthLabel(month).toUpperCase(), W / 2, 78);
-  g.textAlign = 'left'; g.fillStyle = '#1b1f3b';
-  let y = 148;
-  const info = [['Phòng', `Phòng ${b.roomName} (${floorLbl(floorOf(b))})`], ['Người thuê', b.tenant || '—'], ['Số điện thoại', b.phone || '—']];
-  info.forEach(([l, v]) => { g.font = `400 18px ${F}`; g.fillStyle = '#6b7090'; g.fillText(l, P, y); g.font = `600 20px ${F}`; g.fillStyle = '#1b1f3b'; g.fillText(v, P + 150, y, W - P * 2 - 150); y += 34; });
-  y += 4; g.strokeStyle = '#d5dcd9'; g.setLineDash([6, 5]); g.beginPath(); g.moveTo(P, y); g.lineTo(W - P, y); g.stroke(); g.setLineDash([]); y += 38;
-  rows.forEach(([l, d, a]) => {
-    g.fillStyle = '#1b1f3b'; g.font = `600 21px ${F}`; g.textAlign = 'left'; g.fillText(l, P, y);
-    g.textAlign = 'right'; g.font = `600 21px ${F}`; g.fillText(a, W - P, y);
-    if (d) { g.textAlign = 'left'; g.fillStyle = '#6b7090'; g.font = `400 16px ${F}`; g.fillText(d, P, y + 24, W - P * 2); }
-    y += 66;
+  const txt = (t, x, y, o = {}) => { g.font = `${o.i ? 'italic ' : ''}${o.b ? 'bold ' : ''}${o.s || 18}px ${F}`; g.fillStyle = o.c || '#000'; g.textAlign = o.a || 'left'; g.fillText(t, x, y, o.w); };
+  txt('HÓA ĐƠN TIỀN THUÊ NHÀ', W / 2, 52, {b: 1, s: 30, a: 'center'});
+  txt(`${house} - T.${p2(mm)}-${yy}`, W / 2, 84, {b: 1, s: 20, a: 'center'});
+  // thông tin
+  const who = b.tenant || '—', room = /^phòng/i.test(String(b.roomName)) ? b.roomName : 'Phòng ' + b.roomName;
+  const lab = (l, v, x, y, al) => { g.font = `18px ${F}`; const wl = g.measureText(l + ' ').width; g.font = `bold 18px ${F}`; const wv = g.measureText(v).width; const sx = al === 'right' ? x - wl - wv : x; txt(l + ' ', sx, y, {s: 18}); txt(v, sx + wl, y, {b: 1, s: 18}); };
+  lab('Kính gửi:', who, P + 150, 126); lab('Số điện thoại:', b.phone || '—', W - P - 150, 126, 'right');
+  lab('Phòng:', room, P + 150, 154); 
+  g.font = `italic 18px ${F}`; const w2 = g.measureText('Thu tiền hàng tháng').width; g.font = `bold 18px ${F}`; const w1 = g.measureText('Lý do thu: ').width;
+  txt('Lý do thu: ', W - P - 150 - w1 - w2, 154, {b: 1, s: 18}); txt('Thu tiền hàng tháng', W - P - 150 - w2, 154, {i: 1, s: 18});
+  // bảng
+  let y = 180;
+  const line = (x1, y1, x2, y2, w = 1.2) => { g.strokeStyle = '#1f2937'; g.lineWidth = w; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); };
+  g.fillStyle = '#eaf0f8'; g.fillRect(P, y, W - 2 * P, hdrH);
+  ['Khoản thu', 'Đơn giá', 'Sử dụng', 'Thành tiền'].forEach((h, i) => txt(h, (col[i] + col[i + 1]) / 2, y + 24, {b: 1, s: 17, a: 'center', c: '#1e3a8a'}));
+  const top = y; y += hdrH;
+  rows.forEach(r => {
+    const h = rowH(r), mid = y + h / 2;
+    txt(r[0], col[0] + 8, mid + 6, {b: 1, s: 18, w: col[1] - col[0] - 16});
+    txt(r[1], col[1] + 8, mid + 6, {s: 17, w: col[2] - col[1] - 16});
+    r[2].forEach((t, i) => txt(t, col[2] + 8, y + 30 + i * 26, {b: i === 0, s: i === 0 ? 18 : 17, w: col[3] - col[2] - 16}));
+    txt(d(r[3]), col[4] - 10, mid + 7, {b: 1, s: 21, a: 'right'});
+    y += h; line(P, y, W - P, y);
   });
-  g.strokeStyle = '#4f46e5'; g.lineWidth = 2; g.beginPath(); g.moveTo(P, y - 28); g.lineTo(W - P, y - 28); g.stroke();
-  y += 14; g.textAlign = 'left'; g.fillStyle = '#1b1f3b'; g.font = `700 24px ${F}`; g.fillText('TỔNG CỘNG', P, y);
-  g.textAlign = 'right'; g.fillStyle = '#4f46e5'; g.font = `800 32px ${F}`; g.fillText(fmt(c.total), W - P, y + 2);
-  y += 48; g.textAlign = 'left'; g.font = `600 18px ${F}`;
-  g.fillStyle = b.paid ? '#15803d' : '#b45309';
-  g.fillText(b.paid ? '✓ Đã thu' + (b.paidAt ? ' ngày ' + fmtDate(b.paidAt) : '') : 'Chưa thu tiền', P, y);
-  g.textAlign = 'right'; g.fillStyle = '#9aa0c3'; g.font = `400 14px ${F}`; g.fillText('Cảm ơn quý khách', W - P, y);
+  txt('Tổng tiền', col[0] + 8, y + 27, {b: 1, s: 18}); txt(d(c.total), col[4] - 10, y + 28, {b: 1, s: 22, a: 'right', c: '#111'}); y += totH; line(P, y, W - P, y);
+  txt('Còn lại', col[0] + 8, y + 27, {b: 1, s: 18}); txt(d(remain), col[4] - 10, y + 28, {b: 1, s: 22, a: 'right', c: remain ? '#c81e1e' : '#15803d'}); y += totH; line(P, y, W - P, y, 2);
+  // khung
+  line(P, top, P, y, 2); line(W - P, top, W - P, y, 2); line(P, top, W - P, top, 2);
+  for (let i = 1; i < 4; i++) line(col[i], top, col[i], y - totH * 2, 1.2);
+  line(col[1], y - totH * 2, col[1], y - totH * 2, 1);
+  // chữ ký
+  y += 34;
+  txt('Người đại diện thu', P + 190, y, {b: 1, s: 18, a: 'center'}); txt('Khách thuê', W - P - 190, y, {b: 1, s: 18, a: 'center'});
+  txt(house, P + 190, y + 26, {s: 17, a: 'center'}); txt(who, W - P - 190, y + 26, {s: 17, a: 'center'});
+  y += 90;
+  txt('Ghi chú:', P, y, {b: 1, s: 18});
+  g.font = `17px ${F}`; const pre = '* Vui lòng thanh toán đúng hạn trước ngày ', due = `04/${p2(mm)}/${yy}`;
+  txt(pre, P, y + 28, {s: 17}); const wp = g.measureText(pre).width; txt(due, P + wp, y + 28, {b: 1, s: 17});
+  if (b.paid) txt('✓ Đã thu' + (b.paidAt ? ' ngày ' + fmtDate(b.paidAt) : ''), W - P, y + 28, {b: 1, s: 18, a: 'right', c: '#15803d'});
   return cv;
 }
 const billMonth = new WeakMap();
