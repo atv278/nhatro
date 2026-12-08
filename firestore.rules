@@ -1,0 +1,32 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    // Tài khoản gốc (ID: atv)
+    function isAdmin() { return signedIn() && request.auth.token.email == 'atv@nhatro.app'; }
+    // Quản trị viên hoặc nhân viên đã được duyệt
+    function isMember() {
+      return isAdmin() || (signedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)));
+    }
+
+    // Toàn bộ dữ liệu nhà trọ: chỉ thành viên đã đăng nhập mới đọc/ghi được
+    match /data/{docId} {
+      allow read, write: if isMember();
+    }
+    // Bản sao lưu tự động hằng ngày
+    match /backups/{id} {
+      allow read, write: if isMember();
+    }
+    // Danh sách nhân viên đã duyệt: chỉ quản trị viên được sửa
+    match /users/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow write: if isAdmin();
+    }
+    // Yêu cầu đăng ký chờ duyệt
+    match /pending/{uid} {
+      allow create, update: if signedIn() && request.auth.uid == uid
+                            && request.resource.data.keys().hasOnly(['id', 'at']);
+      allow read, delete: if isAdmin() || (signedIn() && request.auth.uid == uid);
+    }
+  }
+}

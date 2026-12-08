@@ -6,18 +6,18 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Nhà Trọ">
-<meta name="theme-color" content="#0f766e">
+<meta name="theme-color" content="#4f46e5">
 <title>Quản lý nhà trọ</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%230f766e'/%3E%3Cpath d='M50 20 18 48h10v30h44V48h10z' fill='white'/%3E%3C/svg%3E">
-<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' fill='%230f766e'/%3E%3Cpath d='M50 20 18 48h10v30h44V48h10z' fill='white'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%234f46e5'/%3E%3Cpath d='M50 20 18 48h10v30h44V48h10z' fill='white'/%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' fill='%234f46e5'/%3E%3Cpath d='M50 20 18 48h10v30h44V48h10z' fill='white'/%3E%3C/svg%3E">
 <style>
 :root{
-  --bg:#f4f6f5; --card:#fff; --ink:#14201d; --muted:#667570; --line:#e1e7e4;
-  --brand:#0f766e; --brand-ink:#fff; --soft:#e3f2ef; --warn:#b45309; --bad:#b91c1c; --good:#15803d;
-  --bar:#99d3cb; --bar2:#0f766e; --shadow:0 1px 2px rgba(0,0,0,.06);
+  --bg:#f3f4fb; --card:#fff; --ink:#1b1f3b; --muted:#6b7090; --line:#e4e6f3;
+  --brand:#4f46e5; --brand-ink:#fff; --soft:#eceeff; --warn:#b45309; --bad:#b91c1c; --good:#15803d;
+  --bar:#c7cbfb; --bar2:#4f46e5; --shadow:0 1px 2px rgba(0,0,0,.06);
 }
 @media (prefers-color-scheme:dark){
-  :root{--bg:#0e1514; --card:#172220; --ink:#e8f0ee; --muted:#93a39e; --line:#26352f; --brand:#2dd4bf; --brand-ink:#04211d; --soft:#1b3a35; --warn:#fbbf24; --bad:#f87171; --good:#4ade80; --bar:#245a53; --bar2:#2dd4bf; --shadow:none}
+  :root{--bg:#0f1220; --card:#1a1e33; --ink:#e9ebf7; --muted:#9aa0c3; --line:#2a2f4d; --brand:#818cf8; --brand-ink:#0f1220; --soft:#272c52; --warn:#fbbf24; --bad:#f87171; --good:#4ade80; --bar:#353b78; --bar2:#818cf8; --shadow:none}
 }
 *{box-sizing:border-box}
 html,body{margin:0}
@@ -75,6 +75,32 @@ th{color:var(--muted);font-weight:600;font-size:12.5px}
 .legend s{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;text-decoration:none}
 dialog{border:1px solid var(--line);border-radius:16px;background:var(--card);color:var(--ink);width:min(520px,calc(100vw - 24px));padding:18px;max-height:92vh}
 dialog::backdrop{background:rgba(0,0,0,.45)}
+header{background:var(--card)}
+.iconbtn{position:relative;border:0;background:none;color:var(--ink);width:40px;height:40px;border-radius:50%;display:grid;place-items:center;cursor:pointer;padding:0;font:inherit}
+.iconbtn svg{width:23px;height:23px}
+.iconbtn .badge{position:absolute;top:2px;right:0;background:#f97316;color:#fff;font:700 10px/1 sans-serif;font-style:normal;min-width:16px;height:16px;border-radius:99px;display:grid;place-items:center;padding:0 4px}
+.avatar{border:1.5px solid var(--line);font-weight:700;color:var(--brand);width:36px;height:36px;margin-left:4px}
+.avatar svg{width:20px;height:20px}
+.avatar .dot{position:absolute;bottom:-1px;right:-1px;width:10px;height:10px;border-radius:50%;border:2px solid var(--card)}
+.dot.ok{background:var(--good)}.dot.warn{background:var(--warn)}.dot.bad{background:var(--bad)}.dot.off{background:var(--muted)}
+.hero{margin-bottom:6px}.hero h2{font-size:21px;margin:2px 0}
+.seg{display:flex;border-bottom:1px solid var(--line);margin:10px 0 6px}
+.seg button{border:0;background:none;color:var(--muted);font:inherit;font-weight:600;padding:10px 16px;cursor:pointer;border-bottom:3px solid transparent;margin-bottom:-1px}
+.seg button.on{color:var(--brand);border-color:var(--brand)}
+.sec{margin:18px 0 0;font-size:19px}.secsub{margin:2px 0 14px;color:var(--muted);font-size:13.5px}
+.tg{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.tl{position:relative;background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:0 2px 8px rgba(40,40,110,.08);padding:16px 6px 12px;min-height:106px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:var(--ink);font:inherit;cursor:pointer;text-align:center}
+.tl svg{width:30px;height:30px;color:var(--brand)}
+.tl span{font-weight:600;font-size:13px;line-height:1.25}
+.tl .bdg{position:absolute;top:-7px;right:-4px;background:#f97316;color:#fff;font:700 11px/1 sans-serif;font-style:normal;min-width:22px;height:22px;border-radius:99px;display:grid;place-items:center;padding:0 6px}
+.tl:active,.tile:active{transform:scale(.97)}
+.tiles{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden;padding:0;cursor:pointer;text-align:left;font:inherit;color:var(--ink);box-shadow:0 2px 8px rgba(40,40,110,.08)}
+.tile svg{display:block;width:100%;height:auto}
+.tile-t{padding:10px 12px 12px;display:flex;flex-direction:column}.tile-t span{color:var(--muted);font-size:13px}
+nav button svg{width:23px;height:23px}
+nav button{font-size:11.5px}
+@media (min-width:760px){.tg{grid-template-columns:repeat(6,1fr)}}
 body.locked header,body.locked main,body.locked nav{display:none}
 #gate{display:none} body.locked #gate{display:block}
 .gate{max-width:400px;margin:0 auto;padding:calc(40px + env(safe-area-inset-top)) 16px}
@@ -95,7 +121,7 @@ header .btn.sm{padding:3px 9px}
 </style>
 </head>
 <body>
-<header><div class="row spread"><h1 id="title">Hóa đơn</h1><span class="muted" id="sub"></span></div></header>
+<header><div class="row spread" style="flex-wrap:nowrap"><div class="row" style="gap:6px;flex-wrap:nowrap;min-width:0"><button class="iconbtn" id="hmenu" data-act="menuBtn" aria-label="Menu"></button><h1 id="title" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Trang chủ</h1></div><div id="sub" class="row" style="gap:2px;flex-wrap:nowrap"></div></div></header>
 <main id="view"></main>
 <nav id="nav"></nav>
 <div id="gate"></div>
@@ -124,7 +150,7 @@ const monthLabel = m => 'Tháng ' + Number(m.slice(5)) + '/' + m.slice(0, 4);
 
 /* ---------- State ---------- */
 let S = CLOUD ? normalize(null) : load();
-let ui = {tab: 'bills', month: curMonth(), year: new Date().getFullYear(), q: '', pf: 'all'};
+let ui = {tab: 'home', ht: 'manage', group: '', hm: curMonth(), month: curMonth(), year: new Date().getFullYear(), q: '', pf: 'all'};
 function load() {
   let d = null;
   try { d = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
@@ -183,18 +209,39 @@ function createBills(month) {
 }
 
 /* ---------- Shell ---------- */
-const TABS = [['bills', '🧾', 'Hóa đơn'], ['rooms', '🏠', 'Phòng'], ['people', '👥', 'Khách'], ['revenue', '📊', 'Doanh thu'], ['settings', '⚙️', 'Cài đặt']];
+const svgi = p => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+const IC = {
+  home: svgi('<path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>'),
+  door: svgi('<path d="M6 21V4a1 1 0 011-1h9a1 1 0 011 1v17"/><path d="M4 21h16"/><circle cx="14" cy="12" r=".9" fill="currentColor"/>'),
+  users: svgi('<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14.2c3 .2 5 2.2 5 5.3"/>'),
+  user: svgi('<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/>'),
+  userplus: svgi('<circle cx="10" cy="8" r="3.5"/><path d="M3 20c0-3.6 3-6 7-6"/><path d="M18 12v6M15 15h6"/>'),
+  receipt: svgi('<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>'),
+  menu: svgi('<path d="M4 7h16M4 12h16M4 17h16"/>'),
+  bell: svgi('<path d="M6 16v-5a6 6 0 0112 0v5l1.5 2h-15z"/><path d="M10 21h4"/>'),
+  docpen: svgi('<path d="M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8z"/><path d="M14 3v5h5"/><path d="M9 17l.5-2.5L15 9l2 2-5.5 5.5z"/>'),
+  docx: svgi('<path d="M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8z"/><path d="M14 3v5h5"/><path d="M9.5 12.5l5 5M14.5 12.5l-5 5"/>'),
+  invoice: svgi('<path d="M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/>'),
+  wallet: svgi('<path d="M4 7h14a2 2 0 012 2v9a2 2 0 01-2 2H6a2 2 0 01-2-2z"/><path d="M4 7l11-3v3"/><circle cx="16" cy="13.5" r="1" fill="currentColor"/>'),
+  gauge: svgi('<path d="M4 18a8 8 0 1116 0"/><path d="M12 18l4-6"/><circle cx="12" cy="18" r="1.2" fill="currentColor"/>'),
+  chart: svgi('<path d="M4 20V4"/><path d="M4 20h16"/><rect x="7" y="12" width="3" height="6"/><rect x="12" y="8" width="3" height="10"/><rect x="17" y="14" width="3" height="4"/>'),
+  gear: svgi('<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/>'),
+  shield: svgi('<path d="M12 3l8 3v6c0 4.5-3.2 7.8-8 9-4.8-1.2-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/>'),
+  building: svgi('<rect x="5" y="3" width="14" height="18" rx="1"/><path d="M9 7h2M13 7h2M9 11h2M13 11h2M9 15h2M13 15h2"/>'),
+  logout: svgi('<path d="M10 4H6a2 2 0 00-2 2v12a2 2 0 002 2h4"/><path d="M14 8l4 4-4 4M18 12H9"/>'),
+  coin: svgi('<circle cx="12" cy="12" r="8"/><path d="M12 7.5v9M9.5 10c0-1 1-1.7 2.5-1.7s2.5.7 2.5 1.7-1 1.4-2.5 1.7S9.5 13 9.5 14s1 1.7 2.5 1.7 2.5-.7 2.5-1.7"/>')
+};
+const TABS = [['home', IC.home, 'Trang chủ'], ['rooms', IC.door, 'Phòng'], ['people', IC.users, 'Khách thuê'], ['bills', IC.receipt, 'Hóa đơn'], ['menu', IC.menu, 'Menu']];
 function renderNav() {
-  $('#nav').innerHTML = TABS.map(([k, ic, l]) => `<button class="${ui.tab === k ? 'on' : ''}" data-tab="${k}"><span class="ic">${ic}</span>${l}</button>`).join('');
+  $('#nav').innerHTML = TABS.map(([k, ic, l]) => `<button class="${ui.tab === k || (k === 'menu' && ['revenue', 'settings'].includes(ui.tab)) ? 'on' : ''}" data-tab="${k}"><span class="ic">${ic}</span>${l}</button>`).join('');
 }
-$('#nav').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) { ui.tab = b.dataset.tab; render(); window.scrollTo(0, 0); } });
+$('#nav').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) { ui.tab = b.dataset.tab; ui.group = ''; render(); window.scrollTo(0, 0); } });
 function render() {
   renderNav();
-  const t = TABS.find(x => x[0] === ui.tab);
-  $('#title').textContent = t[2];
+  $('#title').textContent = ui.tab === 'home' ? (S.house || 'Nhà trọ') : (TABS.find(x => x[0] === ui.tab) || [0, 0, {revenue: 'Doanh thu', settings: 'Cài đặt'}[ui.tab]])[2];
   paintWho();
   if (CLOUD && !cloudReady) return;
-  ({bills: viewBills, rooms: viewRooms, people: viewPeople, revenue: viewRevenue, settings: viewSettings})[ui.tab]();
+  ({home: viewHome, menu: viewMenu, bills: viewBills, rooms: viewRooms, people: viewPeople, revenue: viewRevenue, settings: viewSettings})[ui.tab]();
 }
 
 /* ---------- Bills ---------- */
@@ -295,6 +342,7 @@ function updateSummary() {
 $('#view').addEventListener('input', e => {
   const t = e.target;
   if (t.id === 'monthIn') { if (t.value) { ui.month = t.value; viewBills(); } return; }
+  if (t.id === 'hmIn') { if (t.value) { ui.hm = t.value; render(); } return; }
   if (t.id === 'q') { ui.q = t.value; paintPeople(); return; }
   if (t.id === 'pf') { ui.pf = t.value; paintPeople(); return; }
   const f = t.dataset.f, card = t.closest('.card[data-room]');
@@ -326,6 +374,19 @@ $('#view').addEventListener('click', e => {
   else if (act === 'yNext') { ui.year++; viewRevenue(); }
   else if (act === 'export') exportData();
   else if (act === 'reset') resetAll();
+  else if (act === 'ht') { ui.ht = a.dataset.v; render(); }
+  else if (act === 'goTab') { ui.tab = a.dataset.tab; ui.group = ''; render(); window.scrollTo(0, 0); }
+  else if (act === 'openGroup') { ui.group = a.dataset.g; render(); window.scrollTo(0, 0); }
+  else if (act === 'homeBack') { ui.group = ''; render(); }
+  else if (act === 'hmPrev') { ui.hm = shiftMonth(ui.hm, -1); render(); }
+  else if (act === 'hmNext') { ui.hm = shiftMonth(ui.hm, 1); render(); }
+  else if (act === 'newContract') pickRoomDialog('contract');
+  else if (act === 'liquidate') pickRoomDialog('liquidate');
+  else if (act === 'mkBills') { createBills(curMonth()); ui.month = curMonth(); ui.tab = 'bills'; render(); window.scrollTo(0, 0); }
+  else if (act === 'readings') readingsDialog();
+  else if (act === 'acct') acctDialog();
+  else if (act === 'alertGo') { const al = alertsCache[Number(a.dataset.i)]; if (al) al.go(); }
+  else if (['bkNow', 'bkList', 'bkDl', 'bkRestore'].includes(act)) bkAction(act, a);
   else if (act === 'roomDetail') roomDetail(rid);
   else if (act === 'viewRoom') roomDetail(rid);
   else if (act === 'addPerson') personDialog();
@@ -348,28 +409,28 @@ function invoiceCanvas(b) {
   const g = cv.getContext('2d'); g.scale(k, k);
   const F = '-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif';
   g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
-  g.fillStyle = '#0f766e'; g.fillRect(0, 0, W, 104);
+  g.fillStyle = '#4f46e5'; g.fillRect(0, 0, W, 104);
   g.fillStyle = '#fff'; g.textAlign = 'center';
   g.font = `700 28px ${F}`; g.fillText(house.toUpperCase(), W / 2, 46, W - 2 * P);
   g.font = `500 18px ${F}`; g.fillText('HÓA ĐƠN TIỀN PHÒNG — ' + monthLabel(ui.month).toUpperCase(), W / 2, 78);
-  g.textAlign = 'left'; g.fillStyle = '#14201d';
+  g.textAlign = 'left'; g.fillStyle = '#1b1f3b';
   let y = 148;
   const info = [['Phòng', `Phòng ${b.roomName} (Tầng ${floorOf(b)})`], ['Người thuê', b.tenant || '—'], ['Số điện thoại', b.phone || '—']];
-  info.forEach(([l, v]) => { g.font = `400 18px ${F}`; g.fillStyle = '#667570'; g.fillText(l, P, y); g.font = `600 20px ${F}`; g.fillStyle = '#14201d'; g.fillText(v, P + 150, y, W - P * 2 - 150); y += 34; });
+  info.forEach(([l, v]) => { g.font = `400 18px ${F}`; g.fillStyle = '#6b7090'; g.fillText(l, P, y); g.font = `600 20px ${F}`; g.fillStyle = '#1b1f3b'; g.fillText(v, P + 150, y, W - P * 2 - 150); y += 34; });
   y += 4; g.strokeStyle = '#d5dcd9'; g.setLineDash([6, 5]); g.beginPath(); g.moveTo(P, y); g.lineTo(W - P, y); g.stroke(); g.setLineDash([]); y += 38;
   rows.forEach(([l, d, a]) => {
-    g.fillStyle = '#14201d'; g.font = `600 21px ${F}`; g.textAlign = 'left'; g.fillText(l, P, y);
+    g.fillStyle = '#1b1f3b'; g.font = `600 21px ${F}`; g.textAlign = 'left'; g.fillText(l, P, y);
     g.textAlign = 'right'; g.font = `600 21px ${F}`; g.fillText(a, W - P, y);
-    if (d) { g.textAlign = 'left'; g.fillStyle = '#667570'; g.font = `400 16px ${F}`; g.fillText(d, P, y + 24, W - P * 2); }
+    if (d) { g.textAlign = 'left'; g.fillStyle = '#6b7090'; g.font = `400 16px ${F}`; g.fillText(d, P, y + 24, W - P * 2); }
     y += 66;
   });
-  g.strokeStyle = '#0f766e'; g.lineWidth = 2; g.beginPath(); g.moveTo(P, y - 28); g.lineTo(W - P, y - 28); g.stroke();
-  y += 14; g.textAlign = 'left'; g.fillStyle = '#14201d'; g.font = `700 24px ${F}`; g.fillText('TỔNG CỘNG', P, y);
-  g.textAlign = 'right'; g.fillStyle = '#0f766e'; g.font = `800 32px ${F}`; g.fillText(fmt(c.total), W - P, y + 2);
+  g.strokeStyle = '#4f46e5'; g.lineWidth = 2; g.beginPath(); g.moveTo(P, y - 28); g.lineTo(W - P, y - 28); g.stroke();
+  y += 14; g.textAlign = 'left'; g.fillStyle = '#1b1f3b'; g.font = `700 24px ${F}`; g.fillText('TỔNG CỘNG', P, y);
+  g.textAlign = 'right'; g.fillStyle = '#4f46e5'; g.font = `800 32px ${F}`; g.fillText(fmt(c.total), W - P, y + 2);
   y += 48; g.textAlign = 'left'; g.font = `600 18px ${F}`;
   g.fillStyle = b.paid ? '#15803d' : '#b45309';
   g.fillText(b.paid ? '✓ Đã thu' + (b.paidAt ? ' ngày ' + fmtDate(b.paidAt) : '') : 'Chưa thu tiền', P, y);
-  g.textAlign = 'right'; g.fillStyle = '#93a39e'; g.font = `400 14px ${F}`; g.fillText('Cảm ơn quý khách', W - P, y);
+  g.textAlign = 'right'; g.fillStyle = '#9aa0c3'; g.font = `400 14px ${F}`; g.fillText('Cảm ơn quý khách', W - P, y);
   return cv;
 }
 function showInvoice(b) {
@@ -515,9 +576,9 @@ function viewSettings() {
       </div></div>
     <div class="card"><h3 style="margin-bottom:4px">Sao lưu dữ liệu</h3>
       <p class="muted" style="margin:0 0 10px">${CLOUD ? 'Dữ liệu được tự động lưu lên đám mây và dùng chung trên mọi thiết bị đăng nhập. Bạn vẫn có thể xuất thêm một file sao lưu.' : 'Dữ liệu lưu trên trình duyệt của thiết bị này. Hãy xuất file để sao lưu hoặc chuyển sang máy khác.'}</p>
-      <div class="row"><button class="btn primary" data-act="export">Xuất file sao lưu</button>
+      <div class="row">${CLOUD ? '<button class="btn primary" data-act="bkNow">Sao lưu ngay</button><button class="btn" data-act="bkList">Xem các bản sao lưu</button>' : ''}<button class="btn" data-act="export">Xuất file sao lưu</button>
       ${admin ? `<label class="btn" style="margin:0;color:var(--ink)">Nhập file<input type="file" id="imp" accept="application/json" hidden></label>
-      <button class="btn danger" data-act="reset">Xóa tất cả</button>` : ''}</div></div>`;
+      <button class="btn danger" data-act="reset">Xóa tất cả</button>` : ''}</div><div id="bkBox" style="margin-top:10px"></div></div>`;
   if (CLOUD && me && me.admin) loadAccounts();
 }
 $('#view').addEventListener('input', e => { if (e.target.dataset.h) { S.house = e.target.value; save(); return; } const k = e.target.dataset.s; if (k) { S.settings[k] = num(e.target.value) ?? 0; save(); } });
@@ -548,7 +609,7 @@ function loadSample() {
   S.rooms.forEach((r, i) => {
     if (!r.tenant) return;
     for (let k = 0; k < r.people; k++) S.people.push({id: uid(), name: k ? 'Người ở ' + (k + 1) + ' (P' + r.name + ')' : r.tenant, phone: k ? '' : r.phone, cccd: '0790' + (10000000 + i * 100 + k), dob: '', hometown: 'Long An', plate: '', roomId: r.id, moveIn: '2026-01-05', moveOut: '', tamtru: k === 1 ? 'no' : 'yes', tamtruDate: k === 1 ? '' : '2026-01-10', note: ''});
-    S.contracts.push({id: uid(), roomId: r.id, tenantId: S.people.find(p => p.roomId === r.id).id, start: '2026-01-05', end: i === 0 ? soonStr : '2027-01-04', deposit: r.rent, note: '', ended: ''});
+    S.contracts.push({id: uid(), roomId: r.id, tenantId: S.people.find(p => p.roomId === r.id).id, signed: '2026-01-04', start: '2026-01-05', end: i === 0 ? soonStr : '2027-01-04', deposit: r.rent, note: '', ended: ''});
   });
   save(); render();
 }
@@ -602,7 +663,7 @@ function roomDetail(rid) {
     <div class="row" style="margin-top:8px"><button class="btn sm primary" data-rd="addPerson">+ Thêm người</button><button class="btn sm" data-rd="pick">+ Chọn khách đã có</button></div>
     <h3 class="floorh">Hợp đồng</h3>
     ${cs.map(c => { const [t, cl] = contractState(c), p = personOf(c.tenantId); return `<div class="person"><div class="row spread"><b>${p ? esc(p.name) : '(không rõ)'}</b><span class="chip ${cl}">${t}</span></div>
-      <div class="muted" style="font-size:13px">${fmtDate(c.start) || '—'} → ${c.end ? fmtDate(c.end) : 'không thời hạn'}${c.deposit ? ' · Cọc ' + fmt(c.deposit) : ''}${c.note ? ' · ' + esc(c.note) : ''}</div>
+      <div class="muted" style="font-size:13px">Ký ${fmtDate(c.signed || c.start) || '—'} · ${fmtDate(c.start) || '—'} → ${c.end ? fmtDate(c.end) : 'không thời hạn'}${c.deposit ? ' · Cọc ' + fmt(c.deposit) : ''}${c.note ? ' · ' + esc(c.note) : ''}</div>
       <div class="row" style="margin-top:6px"><button class="btn sm" data-rd="editContract" data-id="${c.id}">Sửa</button>${c.ended ? '' : `<button class="btn sm" data-rd="endContract" data-id="${c.id}">Kết thúc</button>`}<button class="btn sm danger" data-rd="delContract" data-id="${c.id}">Xóa</button></div></div>`; }).join('') || '<div class="muted">Chưa có hợp đồng.</div>'}
     <div style="margin-top:8px"><button class="btn sm primary" data-rd="addContract">+ Thêm hợp đồng</button></div>
     ${past.length ? `<details><summary>Người đã rời (${past.length})</summary>${past.map(p => personLine(p, false)).join('')}</details>` : ''}`;
@@ -663,12 +724,13 @@ function pickDialog(rid) {
   $('#kf').onsubmit = () => { const p = personOf(new FormData($('#kf')).get('pid')); if (p) { p.roomId = rid; p.moveIn = today(); p.moveOut = ''; afterChange(); } };
 }
 function contractDialog(cid, rid) {
-  const c = S.contracts.find(x => x.id === cid) || {roomId: rid, tenantId: (peopleOf(rid)[0] || {}).id || '', start: today(), end: '', deposit: 0, note: ''};
+  const c = S.contracts.find(x => x.id === cid) || {roomId: rid, tenantId: (peopleOf(rid)[0] || {}).id || '', signed: today(), start: today(), end: '', deposit: 0, note: ''};
   const cand = peopleOf(c.roomId); if (c.tenantId && !cand.some(p => p.id === c.tenantId) && personOf(c.tenantId)) cand.push(personOf(c.tenantId));
   const d = $('#dlg2');
   d.innerHTML = `<form method="dialog" id="cf"><h2 style="margin-bottom:12px">${cid ? 'Sửa hợp đồng' : 'Thêm hợp đồng'}</h2>
     <div class="f">
       <div style="grid-column:1/-1"><label>Người đứng tên hợp đồng</label><select name="tenantId" required>${cand.length ? cand.map(p => `<option value="${p.id}" ${p.id === c.tenantId ? 'selected' : ''}>${esc(p.name)}</option>`).join('') : '<option value="">(Hãy thêm người vào phòng trước)</option>'}</select></div>
+      <div><label>Ngày ký hợp đồng</label><input name="signed" type="date" required value="${esc(c.signed || c.start)}"></div>
       <div><label>Ngày bắt đầu</label><input name="start" type="date" required value="${esc(c.start)}"></div>
       <div><label>Ngày hết hạn (trống = không thời hạn)</label><input name="end" type="date" value="${esc(c.end)}"></div>
       <div><label>Tiền cọc</label><input name="deposit" type="number" inputmode="numeric" min="0" value="${c.deposit || 0}"></div>
@@ -679,7 +741,7 @@ function contractDialog(cid, rid) {
   $('#ccancel').onclick = () => d.close();
   $('#cf').onsubmit = () => {
     const f = new FormData($('#cf')), o = cid ? S.contracts.find(x => x.id === cid) : {id: uid(), roomId: c.roomId, ended: ''};
-    Object.assign(o, {tenantId: f.get('tenantId'), start: f.get('start'), end: f.get('end'), deposit: num(f.get('deposit')) ?? 0, note: String(f.get('note') || '').trim()});
+    Object.assign(o, {tenantId: f.get('tenantId'), signed: f.get('signed'), start: f.get('start'), end: f.get('end'), deposit: num(f.get('deposit')) ?? 0, note: String(f.get('note') || '').trim()});
     if (!cid) S.contracts.push(o);
     afterChange();
   };
@@ -724,13 +786,19 @@ const FB_BASE = 'https://www.gstatic.com/firebasejs/10.14.1/';
 
 function paintWho() {
   const el = $('#sub'); if (!el) return;
-  if (!CLOUD) { el.innerHTML = '<span class="chip warn">Chế độ thử · chưa đồng bộ</span>'; return; }
-  if (!me) { el.textContent = ''; return; }
-  const st = {synced: '☁ Đã đồng bộ', saving: '⏳ Đang lưu…', offline: '⚠ Ngoại tuyến', loading: '⏳ Đang tải…'}[syncStatus] || '';
-  el.innerHTML = `<span class="muted">${st}</span> · <b>${esc(me.id)}</b> <button class="btn sm" data-act="logout">Thoát</button>`;
+  $('#hmenu').innerHTML = IC.menu;
+  if (CLOUD && !me) { el.textContent = ''; $('#hmenu').style.visibility = 'hidden'; return; }
+  $('#hmenu').style.visibility = '';
+  const n = alertItems().length, dot = !CLOUD ? 'off' : syncStatus === 'synced' ? 'ok' : syncStatus === 'offline' ? 'bad' : 'warn';
+  el.innerHTML = `<button class="iconbtn" data-act="bell" aria-label="Thông báo">${IC.bell}${n ? `<i class="badge">${n}</i>` : ''}</button><button class="iconbtn avatar" data-act="acct" aria-label="Tài khoản">${CLOUD && me ? esc(me.id[0].toUpperCase()) : IC.user}<i class="dot ${dot}"></i></button>`;
 }
 function setStatus(s) { syncStatus = s; paintWho(); }
-$('#sub').addEventListener('click', e => { if (e.target.closest('[data-act="logout"]')) doLogout(); });
+document.querySelector('header').addEventListener('click', e => {
+  const a = e.target.closest('[data-act]'); if (!a) return;
+  if (a.dataset.act === 'bell') bellDialog();
+  else if (a.dataset.act === 'acct') acctDialog();
+  else if (a.dataset.act === 'menuBtn') { ui.tab = 'menu'; ui.group = ''; render(); window.scrollTo(0, 0); }
+});
 function gate(html) { document.body.classList.add('locked'); $('#gate').innerHTML = `<div class="gate"><div class="card">${html}</div></div>`; }
 function unlock() { document.body.classList.remove('locked'); $('#gate').innerHTML = ''; }
 function authError(x) {
@@ -809,6 +877,7 @@ function pushDocs() {
     fb.setDoc(fb.doc(db, 'data', name), {json, by: me.id, at: Date.now()}).catch(() => setStatus('offline'));
   }
   for (const name of Object.keys(lastJson)) if (!(name in docs)) { delete lastJson[name]; fb.deleteDoc(fb.doc(db, 'data', name)).catch(() => {}); }
+  scheduleBackup();
 }
 function applySnapshot(snap) {
   let core = null; const bills = {}, names = new Set();
@@ -834,6 +903,7 @@ function startData() {
       if (cache && snap.empty) { if (!navigator.onLine) gate('<h2>Không có mạng</h2><p class="muted">Cần kết nối mạng để tải dữ liệu lần đầu trên thiết bị này.</p>'); return; }
       applySnapshot(snap); cloudReady = true; unlock();
       if (snap.empty && !cache) offerMigration();
+      loadLastBackup().then(() => setTimeout(() => autoBackup(false), 1500));
       setStatus(pend ? 'saving' : cache ? 'offline' : 'synced'); render(); return;
     }
     if (!pend && snapChanged(snap)) { applySnapshot(snap); if (!editing()) render(); }
@@ -887,6 +957,256 @@ function pwDialog() {
       await fb.updatePassword(u, f.get('nw')); d.close(); alert('Đã đổi mật khẩu.');
     } catch (x) { err(authError(x)); }
   };
+}
+
+/* ================= Trang chủ (bố cục kiểu ứng dụng quản lý nhà trọ) ================= */
+const ILL_ROOMS = `<svg viewBox="0 0 200 120" role="img" aria-label="Phòng"><rect width="200" height="120" fill="var(--soft)"/>
+  <rect x="62" y="16" width="76" height="94" rx="5" fill="var(--brand)"/>
+  ${[28, 48, 68].map(y => [72, 94, 116].map(x => `<rect x="${x}" y="${y}" width="12" height="13" rx="2" fill="${(y + x) % 3 === 0 ? '#fbbf24' : 'var(--card)'}" opacity=".92"/>`).join('')).join('')}
+  <rect x="93" y="86" width="14" height="24" rx="2" fill="var(--bg)"/><rect x="28" y="110" width="144" height="4" rx="2" fill="var(--brand)" opacity=".3"/>
+  <circle cx="36" cy="92" r="9" fill="var(--brand)" opacity=".35"/><rect x="34" y="98" width="4" height="12" fill="var(--brand)" opacity=".35"/>
+  <circle cx="166" cy="94" r="8" fill="var(--brand)" opacity=".35"/><rect x="164" y="100" width="4" height="10" fill="var(--brand)" opacity=".35"/></svg>`;
+const ILL_MONEY = `<svg viewBox="0 0 200 120" role="img" aria-label="Thu tiền"><rect width="200" height="120" fill="var(--soft)"/>
+  <rect x="26" y="34" width="104" height="58" rx="8" fill="var(--brand)"/>
+  <circle cx="78" cy="63" r="17" fill="var(--card)"/><text x="78" y="70" text-anchor="middle" font-size="22" font-weight="700" fill="var(--brand)" font-family="sans-serif">₫</text>
+  <circle cx="40" cy="48" r="4" fill="var(--card)" opacity=".8"/><circle cx="116" cy="78" r="4" fill="var(--card)" opacity=".8"/>
+  ${[96, 86, 76].map(y => `<ellipse cx="156" cy="${y}" rx="22" ry="8" fill="#f59e0b" stroke="#b45309" stroke-width="1.5"/>`).join('')}
+  <ellipse cx="156" cy="68" rx="22" ry="8" fill="#fbbf24" stroke="#b45309" stroke-width="1.5"/></svg>`;
+
+const tile = (ic, label, act, attrs = '', badge = '') => `<button class="tl" data-act="${act}" ${attrs}>${badge !== '' && badge != null && badge !== 0 ? `<i class="bdg">${badge}</i>` : ''}${IC[ic]}<span>${label}</span></button>`;
+const hmonthBills = () => monthBills(curMonth());
+
+function alertItems() {
+  const m = curMonth(), out = [];
+  S.rooms.forEach(r => { const c = activeContract(r.id); if (c) { const s = contractState(c); if (s[1] === 'warn' || s[1] === 'bad') out.push({text: `Phòng ${r.name}: hợp đồng ${s[0].toLowerCase()}`, go: () => roomDetail(r.id)}); } });
+  const noTT = S.people.filter(p => p.roomId && !p.moveOut && p.tamtru !== 'yes').length;
+  if (noTT) out.push({text: `${noTT} người ở chưa khai báo tạm trú`, go: () => { ui.tab = 'people'; ui.pf = 'notam'; ui.q = ''; render(); }});
+  const miss = S.rooms.filter(r => r.active && !(S.bills[m] || {})[r.id]).length;
+  if (miss) out.push({text: `${miss} phòng chưa lập phiếu thu ${monthLabel(m)}`, go: () => { ui.tab = 'home'; ui.ht = 'manage'; render(); }});
+  const unpaid = monthBills(m).filter(b => !b.paid).length;
+  if (unpaid) out.push({text: `${unpaid} hóa đơn ${monthLabel(m)} chưa thu tiền`, go: () => { ui.month = m; ui.tab = 'bills'; render(); }});
+  return out;
+}
+let alertsCache = [];
+
+function viewHome() {
+  if (ui.group === 'rooms') return viewGroupRooms();
+  if (ui.group === 'money') return viewGroupMoney();
+  const m = curMonth(), bs = monthBills(m);
+  const act = S.rooms.filter(r => r.active), rented = act.length, residents = S.people.filter(p => p.roomId && !p.moveOut).length;
+  const noContract = act.filter(r => !activeContract(r.id)).length;
+  const expiring = S.rooms.filter(r => { const c = activeContract(r.id); return c && ['warn', 'bad'].includes(contractState(c)[1]); }).length;
+  const missing = act.filter(r => !(S.bills[m] || {})[r.id]).length, unpaid = bs.filter(b => !b.paid).length, noRead = bs.filter(b => b.new == null).length;
+  let paid = 0; bs.forEach(b => { if (b.paid) paid += calc(b).total; });
+  const h = new Date().getHours(), greet = h < 11 ? 'Chào buổi sáng' : h < 18 ? 'Chào buổi chiều' : 'Chào buổi tối';
+  const dstr = new Date().toLocaleDateString('vi-VN', {weekday: 'long', day: 'numeric', month: 'numeric', year: 'numeric'});
+  const manage = `
+    <h3 class="sec">Thao tác nhà trọ</h3><p class="secsub">Các thao tác nhanh để quản lý nhà trọ</p>
+    <div class="tg">
+      ${tile('docpen', 'Lập hợp đồng mới', 'newContract', '', noContract)}
+      ${tile('userplus', 'Thêm khách', 'addPerson')}
+      ${tile('docx', 'Thanh lý hợp đồng', 'liquidate', '', expiring)}
+      ${tile('invoice', 'Lập phiếu thu', 'mkBills', '', missing)}
+      ${tile('wallet', 'Thu tiền', 'goTab', 'data-tab="bills"', unpaid)}
+      ${tile('gauge', 'Ghi chỉ số điện', 'readings', '', noRead)}
+    </div>
+    <h3 class="sec">Menu quản lý nhanh</h3><p class="secsub">Một số lối tắt để truy cập nhanh</p>
+    <div class="tg">
+      ${tile('door', 'Danh sách phòng', 'goTab', 'data-tab="rooms"', rented + '/' + S.rooms.length)}
+      ${tile('users', 'Danh sách khách thuê', 'goTab', 'data-tab="people"', residents)}
+      ${tile('receipt', 'Danh sách hóa đơn', 'goTab', 'data-tab="bills"', bs.length)}
+      ${tile('building', 'Chi tiết phòng', 'openGroup', 'data-g="rooms"')}
+      ${tile('coin', 'Thu tiền cả nhà', 'openGroup', 'data-g="money"')}
+      ${tile('chart', 'Doanh thu', 'goTab', 'data-tab="revenue"')}
+    </div>`;
+  alertsCache = alertItems();
+  const status = `
+    <div class="grid stats" style="margin-top:4px">
+      <div class="stat"><small>Tổng số phòng</small><b>${S.rooms.length}</b></div>
+      <div class="stat"><small>Đang thuê / Trống</small><b>${rented} / ${S.rooms.length - rented}</b></div>
+      <div class="stat"><small>Khách đang ở</small><b>${residents} người</b></div>
+      <div class="stat"><small>Đã thu ${monthLabel(m)}</small><b class="good">${fmt(paid)}</b></div>
+    </div>
+    <h3 class="sec">Nhóm thông tin</h3><p class="secsub">Bấm vào hình để xem chi tiết</p>
+    <div class="tiles">
+      <button class="tile" data-act="openGroup" data-g="rooms">${ILL_ROOMS}<div class="tile-t"><b>Phòng</b><span>${S.floors.length} tầng · ${S.rooms.length} phòng · khách &amp; hợp đồng</span></div></button>
+      <button class="tile" data-act="openGroup" data-g="money">${ILL_MONEY}<div class="tile-t"><b>Thu tiền</b><span>Tổng đã thu · dịch vụ · điện nước từng phòng</span></div></button>
+    </div>
+    <h3 class="sec">Cần chú ý</h3><p class="secsub">Những việc nên xử lý</p>
+    ${alertsCache.length ? alertsCache.map((a, i) => `<div class="card row spread" style="padding:12px"><span>${esc(a.text)}</span><button class="btn sm" data-act="alertGo" data-i="${i}">Xem</button></div>`).join('') : '<div class="card muted">Không có việc cần chú ý. 🎉</div>'}`;
+  $('#view').innerHTML = `
+    <div class="hero"><div class="muted">${greet}</div><h2>Chào mừng, ${esc(CLOUD && me ? me.id : 'bạn')} 👋</h2>
+      <div class="muted">${esc(S.house || 'Nhà trọ của bạn')} · ${dstr}</div>
+      ${backupText() ? `<div class="muted" style="font-size:12.5px;margin-top:4px">${backupText()}</div>` : ''}</div>
+    <div class="seg"><button class="${ui.ht === 'manage' ? 'on' : ''}" data-act="ht" data-v="manage">Quản Lý</button><button class="${ui.ht === 'status' ? 'on' : ''}" data-act="ht" data-v="status">Tình Trạng</button></div>
+    ${ui.ht === 'manage' ? manage : status}`;
+}
+function viewMenu() {
+  $('#view').innerHTML = `
+    <h3 class="sec" style="margin-top:4px">Báo cáo</h3><p class="secsub">Thông tin tổng hợp</p>
+    <div class="tg">${tile('chart', 'Doanh thu', 'goTab', 'data-tab="revenue"')}${tile('coin', 'Thu tiền cả nhà', 'openGroup', 'data-g="money"')}${tile('building', 'Chi tiết phòng', 'openGroup', 'data-g="rooms"')}</div>
+    <h3 class="sec">Hệ thống</h3><p class="secsub">Cài đặt, sao lưu và tài khoản</p>
+    <div class="tg">${tile('gear', 'Cài đặt', 'goTab', 'data-tab="settings"')}${tile('shield', 'Sao lưu', 'goTab', 'data-tab="settings"')}${tile('user', 'Tài khoản', 'acct')}${CLOUD ? tile('logout', 'Đăng xuất', 'logout') : ''}</div>`;
+}
+
+/* ---------- Hộp thoại thao tác nhanh ---------- */
+function pickRoomDialog(kind) {
+  const d = $('#dlg2');
+  let rooms = S.rooms.filter(r => kind === 'contract' ? !activeContract(r.id) : !!activeContract(r.id));
+  if (kind === 'contract' && !rooms.length) rooms = S.rooms;
+  rooms = [...rooms].sort((a, b) => (a.floor - b.floor) || nat(a.name, b.name));
+  const title = kind === 'contract' ? 'Lập hợp đồng mới' : 'Thanh lý hợp đồng';
+  d.innerHTML = `<form method="dialog" id="prf"><h2 style="margin-bottom:12px">${title}</h2>
+    ${rooms.length ? `<label>Chọn phòng</label><select name="rid">${rooms.map(r => `<option value="${r.id}">Tầng ${r.floor} · Phòng ${esc(r.name)}${roomTenant(r).name ? ' — ' + esc(roomTenant(r).name) : ''}</option>`).join('')}</select>
+      ${kind === 'liquidate' ? `<label style="margin-top:12px;display:flex;gap:8px;align-items:center"><input type="checkbox" name="leave" checked style="width:auto"> Cho tất cả người ở rời phòng</label>
+      <label style="margin-top:8px;display:flex;gap:8px;align-items:center"><input type="checkbox" name="empty" checked style="width:auto"> Chuyển phòng sang trạng thái Trống</label>` : ''}`
+      : `<div class="muted">${kind === 'contract' ? 'Chưa có phòng nào. Hãy thêm phòng trước.' : 'Không có phòng nào đang có hợp đồng.'}</div>`}
+    <div class="row spread" style="margin-top:16px"><button type="button" class="btn" id="prc">Hủy</button>${rooms.length ? `<button class="btn primary">${kind === 'contract' ? 'Tiếp tục' : 'Thanh lý'}</button>` : ''}</div></form>`;
+  d.showModal();
+  $('#prc').onclick = () => d.close();
+  $('#prf').onsubmit = () => {
+    const f = new FormData($('#prf')), rid = f.get('rid'), r = roomOf(rid); if (!r) return;
+    if (kind === 'contract') {
+      setTimeout(() => {
+        if (!peopleOf(rid).length) { roomDetail(rid); alert('Phòng chưa có người ở. Hãy thêm người ở, rồi bấm "+ Thêm hợp đồng".'); } else contractDialog(null, rid);
+      }, 50);
+    } else {
+      const c = activeContract(rid); if (c) c.ended = today();
+      if (f.get('leave')) peopleOf(rid).forEach(p => { p.moveOut = today(); });
+      if (f.get('empty')) r.active = false;
+      afterChange();
+    }
+  };
+}
+function readingsDialog() {
+  const m = curMonth(); createBills(m);
+  const bs = monthBills(m), d = $('#dlg2');
+  d.innerHTML = `<form method="dialog" id="rdf"><h2 style="margin-bottom:4px">Ghi chỉ số điện</h2><div class="muted" style="margin-bottom:10px">${monthLabel(m)} · nhập số điện mới của từng phòng</div>
+    ${bs.length ? bs.map(b => `<div class="row spread person" style="flex-wrap:nowrap"><span><b>Tầng ${floorOf(b)} · P${esc(b.roomName)}</b><br><span class="muted" style="font-size:13px">Số cũ: ${fmtN(b.old)}</span></span>
+      <input type="number" inputmode="decimal" min="0" name="n_${b.roomId}" value="${b.new ?? ''}" placeholder="số mới" style="width:130px"></div>`).join('') : '<div class="muted">Chưa có phòng nào đang thuê.</div>'}
+    <div class="row spread" style="margin-top:16px"><button type="button" class="btn" id="rdc">Hủy</button>${bs.length ? '<button class="btn primary">Lưu chỉ số</button>' : ''}</div></form>`;
+  d.showModal();
+  $('#rdc').onclick = () => d.close();
+  $('#rdf').onsubmit = () => {
+    const f = new FormData($('#rdf'));
+    bs.forEach(b => { const v = num(f.get('n_' + b.roomId)); if (v !== null) b.new = v; });
+    save(); render();
+  };
+}
+function bellDialog() {
+  alertsCache = alertItems();
+  const d = $('#dlg2');
+  d.innerHTML = `<div class="row spread" style="margin-bottom:8px"><h2>Thông báo</h2><button class="btn sm" id="bc">Đóng</button></div>
+    ${alertsCache.length ? alertsCache.map((a, i) => `<div class="row spread person"><span>${esc(a.text)}</span><button class="btn sm" data-ba="${i}">Xem</button></div>`).join('') : '<div class="muted">Không có thông báo mới.</div>'}`;
+  d.showModal();
+  $('#bc').onclick = () => d.close();
+  d.querySelectorAll('[data-ba]').forEach(b => { b.onclick = () => { d.close(); const a = alertsCache[Number(b.dataset.ba)]; if (a) a.go(); }; });
+}
+function acctDialog() {
+  const d = $('#dlg2');
+  const st = {synced: 'Đã đồng bộ', saving: 'Đang lưu…', offline: 'Ngoại tuyến', loading: 'Đang tải…'}[syncStatus] || '';
+  d.innerHTML = `<div class="row spread" style="margin-bottom:8px"><h2>Tài khoản</h2><button class="btn sm" id="ac">Đóng</button></div>
+    ${CLOUD && me ? `<p style="margin:0 0 4px">ID: <b>${esc(me.id)}</b> <span class="chip">${me.admin ? 'Quản trị viên' : 'Nhân viên'}</span></p>
+      <p class="muted" style="margin:0 0 4px">☁ ${st}</p><p class="muted" style="margin:0 0 12px">${backupText() || ''}</p>
+      <div class="row"><button class="btn" id="aset">Cài đặt</button><button class="btn danger" id="aout">Đăng xuất</button></div>` : '<p class="muted">Chế độ thử: chưa đăng nhập.</p>'}`;
+  d.showModal();
+  $('#ac').onclick = () => d.close();
+  if (CLOUD && me) { $('#aset').onclick = () => { d.close(); ui.tab = 'settings'; render(); }; $('#aout').onclick = () => { d.close(); doLogout(); }; }
+}
+
+function groupHead(title, sub) {
+  return `<div class="row spread" style="margin-bottom:10px"><button class="btn sm" data-act="homeBack">‹ Trang chủ</button><span class="muted">${sub || ''}</span></div><h2 style="margin-bottom:8px">${title}</h2>`;
+}
+function viewGroupRooms() {
+  const floors = [...S.floors].sort((a, b) => a - b), rented = S.rooms.filter(r => r.active).length;
+  $('#view').innerHTML = groupHead('🏢 Phòng', `${floors.length} tầng · ${S.rooms.length} phòng · ${rented} đang thuê`) + (floors.map(f => {
+    const rooms = S.rooms.filter(r => r.floor === f).sort((a, b) => nat(a.name, b.name));
+    return `<h3 class="floorh">Tầng ${f} <span class="muted" style="font-weight:400;font-size:13px">· ${rooms.length} phòng · ${rooms.filter(r => r.active).length} đang thuê</span></h3>
+      <div class="cards">${rooms.map(r => {
+        const c = activeContract(r.id), ps = peopleOf(r.id), t = tamtruInfo(r.id), rt = roomTenant(r), cs = c ? contractState(c) : null;
+        return `<div class="card"><div class="room-head"><div><h3>Phòng ${esc(r.name)}</h3><div class="muted">${esc(rt.name) || 'Chưa có người thuê'}${rt.phone ? ' · ' + esc(rt.phone) : ''}</div></div><span class="chip ${r.active ? '' : 'off'}">${r.active ? 'Đang thuê' : 'Trống'}</span></div>
+          <div class="lines" style="border:0;margin:0;padding:0">
+            <div><span>Giá phòng</span><span>${fmt(r.rent)}</span></div>
+            <div><span>Số người ở</span><span>${roomPeople(r)} người</span></div>
+            <div><span>Tạm trú</span><span class="${t.n && t.done === t.n ? 'good' : t.n ? 'warn' : 'muted'}">${t.n ? t.done + '/' + t.n + ' đã khai báo' : '—'}</span></div>
+            <div><span>Ngày ký hợp đồng</span><span>${c ? fmtDate(c.signed || c.start) || '—' : '<i class="muted">Chưa có hợp đồng</i>'}</span></div>
+            ${c ? `<div><span>Thời hạn</span><span>${fmtDate(c.start) || '—'} → ${c.end ? fmtDate(c.end) : 'không thời hạn'}</span></div>
+            <div><span>Tình trạng HĐ</span><span class="${cs[1] === 'bad' ? 'bad' : cs[1] === 'warn' ? 'warn' : 'good'}">${cs[0]}</span></div>
+            ${c.deposit ? `<div><span>Tiền cọc</span><span>${fmt(c.deposit)}</span></div>` : ''}` : ''}
+          </div>
+          ${ps.length ? `<details open><summary>Khách đang ở (${ps.length})</summary>${ps.map(p => `<div class="person"><b>${esc(p.name)}</b> <span class="chip ${p.tamtru === 'yes' ? '' : 'warn'}">${p.tamtru === 'yes' ? 'Đã tạm trú' : 'Chưa tạm trú'}</span>
+            <div class="muted" style="font-size:13px">${[p.phone && '📞 ' + esc(p.phone), p.cccd && 'CCCD ' + esc(p.cccd), p.hometown && esc(p.hometown), p.moveIn && 'vào ở ' + fmtDate(p.moveIn)].filter(Boolean).join(' · ') || '—'}</div></div>`).join('')}</details>` : ''}
+          <button class="btn sm primary" style="margin-top:10px" data-act="roomDetail" data-room="${r.id}">Chi tiết / chỉnh sửa</button></div>`;
+      }).join('') || '<div class="muted">Tầng này chưa có phòng.</div>'}</div>`;
+  }).join('') || '<div class="card empty">Chưa có phòng nào. Vào tab Phòng để thêm.</div>');
+}
+function viewGroupMoney() {
+  const m = ui.hm, bs = monthBills(m), y = m.slice(0, 4);
+  const T = {rent: 0, elec: 0, water: 0, svc: 0, extra: 0, kwh: 0, total: 0, paid: 0};
+  bs.forEach(b => { const c = calc(b); T.rent += b.rent || 0; T.elec += c.elec; T.water += c.water; T.svc += b.mgmt || 0; T.extra += b.extra || 0; T.kwh += c.kwh; T.total += c.total; if (b.paid) T.paid += c.total; });
+  let yearPaid = 0, allPaid = 0, yearSvc = 0;
+  Object.entries(S.bills).forEach(([mm, v]) => Object.values(v).forEach(b => { const c = calc(b); if (b.paid) { allPaid += c.total; if (mm.slice(0, 4) === y) yearPaid += c.total; } if (mm.slice(0, 4) === y) yearSvc += b.mgmt || 0; }));
+  $('#view').innerHTML = groupHead('💰 Thu tiền', 'Cả nhà trọ') + `
+    <div class="monthbar"><button class="btn" data-act="hmPrev">‹</button><input type="month" id="hmIn" value="${m}"><button class="btn" data-act="hmNext">›</button></div>
+    <div class="grid stats">
+      <div class="stat"><small>Tổng phải thu ${monthLabel(m)}</small><b>${fmt(T.total)}</b></div>
+      <div class="stat"><small>Đã thu</small><b class="good">${fmt(T.paid)}</b></div>
+      <div class="stat"><small>Còn thiếu</small><b class="${T.total - T.paid ? 'warn' : ''}">${fmt(T.total - T.paid)}</b></div>
+      <div class="stat"><small>Tiền dịch vụ cả nhà</small><b>${fmt(T.svc)}</b></div>
+    </div>
+    <div class="grid stats">
+      <div class="stat"><small>Đã thu cả năm ${y}</small><b class="good">${fmt(yearPaid)}</b></div>
+      <div class="stat"><small>Dịch vụ cả năm ${y}</small><b>${fmt(yearSvc)}</b></div>
+      <div class="stat"><small>Tổng đã thu từ trước đến nay</small><b class="good">${fmt(allPaid)}</b></div>
+    </div>
+    <div class="card"><h3 style="font-size:15px;margin-bottom:6px">Tổng hợp theo danh mục</h3><div class="lines" style="border:0;margin:0;padding:0">
+      <div><span>Tiền phòng</span><span>${fmt(T.rent)}</span></div><div><span>Tiền điện (${fmtN(T.kwh)} kWh)</span><span>${fmt(T.elec)}</span></div>
+      <div><span>Tiền nước</span><span>${fmt(T.water)}</span></div><div><span>Tiền dịch vụ</span><span>${fmt(T.svc)}</span></div><div><span>Chi phí phát sinh</span><span>${fmt(T.extra)}</span></div></div></div>
+    <h3 class="floorh">Từng phòng: điện, nước, dịch vụ</h3>
+    ${bs.length ? `<div class="card scroll"><table><tr><th>Phòng</th><th>Tiền phòng</th><th>Điện (kWh)</th><th>Tiền điện</th><th>Người</th><th>Tiền nước</th><th>Dịch vụ</th><th>Phát sinh</th><th>Tổng</th><th>Thu</th></tr>
+      ${bs.map(b => { const c = calc(b); return `<tr><td>T${floorOf(b)} · ${esc(b.roomName)}</td><td>${fmt(b.rent)}</td><td>${b.new == null ? '—' : fmtN(c.kwh)}</td><td>${fmt(c.elec)}</td><td>${b.people}</td><td>${fmt(c.water)}</td><td>${fmt(b.mgmt)}</td><td>${b.extra ? fmt(b.extra) : '—'}</td><td><b>${fmt(c.total)}</b></td><td class="${b.paid ? 'good' : 'warn'}">${b.paid ? '✓ ' + (b.paidAt ? fmtDate(b.paidAt) : '') : 'Chưa'}</td></tr>`; }).join('')}
+      <tr><td><b>Tổng</b></td><td>${fmt(T.rent)}</td><td>${fmtN(T.kwh)}</td><td>${fmt(T.elec)}</td><td></td><td>${fmt(T.water)}</td><td>${fmt(T.svc)}</td><td>${fmt(T.extra)}</td><td><b>${fmt(T.total)}</b></td><td class="good">${fmt(T.paid)}</td></tr></table></div>`
+      : '<div class="card empty">Chưa có hóa đơn tháng này. Vào tab Hóa đơn để tạo.</div>'}`;
+}
+
+/* ---------- Sao lưu tự động ---------- */
+let lastBackupAt = 0, bkTimer = null; const bkCache = {};
+const backupText = () => CLOUD && me ? (lastBackupAt ? '🛡 Đã tự động sao lưu · lần gần nhất ' + new Date(lastBackupAt).toLocaleString('vi-VN') : '🛡 Tự động sao lưu hằng ngày') : '';
+function scheduleBackup() { if (bkTimer) return; bkTimer = setTimeout(() => { bkTimer = null; autoBackup(true); }, 10 * 60 * 1000); }
+async function autoBackup(force) {
+  if (!CLOUD || !cloudReady || !me || !S.rooms.length) return false;
+  const id = today(), ref = fb.doc(db, 'backups', id);
+  try {
+    if (!force && (await fb.getDoc(ref)).exists()) return true;
+    const isNew = !(await fb.getDoc(ref)).exists();
+    await fb.setDoc(ref, {json: JSON.stringify(S), at: Date.now(), by: me.id, rooms: S.rooms.length, people: S.people.length});
+    lastBackupAt = Date.now();
+    if (isNew) for (let k = 31; k <= 45; k++) { const d = new Date(); d.setDate(d.getDate() - k); fb.deleteDoc(fb.doc(db, 'backups', d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'))).catch(() => {}); }
+    if (ui.tab === 'home' && !editing()) render();
+    return true;
+  } catch (e) { return false; }
+}
+async function loadLastBackup() {
+  try { const s = await fb.getDocs(fb.query(fb.collection(db, 'backups'), fb.orderBy('at', 'desc'), fb.limit(1))); if (!s.empty) lastBackupAt = s.docs[0].data().at; } catch (e) {}
+}
+async function listBackups() {
+  const box = $('#bkBox'); if (!box) return; box.textContent = 'Đang tải…';
+  try {
+    const s = await fb.getDocs(fb.query(fb.collection(db, 'backups'), fb.orderBy('at', 'desc'), fb.limit(30)));
+    s.docs.forEach(d => { bkCache[d.id] = d.data(); });
+    if (!$('#bkBox')) return;
+    $('#bkBox').innerHTML = s.docs.map(d => { const x = d.data(); return `<div class="row spread person"><span><b>${fmtDate(d.id)}</b> <span class="muted">${new Date(x.at).toLocaleTimeString('vi-VN')} · ${x.rooms || 0} phòng · ${x.people || 0} khách · ${esc(x.by || '')}</span></span>
+      <span class="row"><button class="btn sm" data-act="bkDl" data-id="${d.id}">Tải</button>${me && me.admin ? `<button class="btn sm danger" data-act="bkRestore" data-id="${d.id}">Khôi phục</button>` : ''}</span></div>`; }).join('') || '<div class="muted">Chưa có bản sao lưu nào.</div>';
+  } catch (e) { box.textContent = 'Không tải được danh sách sao lưu.'; }
+}
+function bkAction(act, a) {
+  const id = a.dataset.id, x = bkCache[id];
+  if (act === 'bkNow') { autoBackup(true).then(ok => { alert(ok ? 'Đã sao lưu.' : 'Sao lưu chưa thành công. Kiểm tra mạng.'); if (ui.tab === 'settings') listBackups(); }); }
+  else if (act === 'bkList') listBackups();
+  else if (act === 'bkDl' && x) { const l = document.createElement('a'); l.href = URL.createObjectURL(new Blob([x.json], {type: 'application/json'})); l.download = 'nha-tro-sao-luu-' + id + '.json'; l.click(); setTimeout(() => URL.revokeObjectURL(l.href), 1000); }
+  else if (act === 'bkRestore' && x && confirm('Khôi phục dữ liệu về bản sao lưu ngày ' + fmtDate(id) + '? Dữ liệu hiện tại sẽ bị thay thế (hệ thống sẽ sao lưu lại bản hiện tại trước).')) {
+    autoBackup(true).then(() => { try { S = normalize(JSON.parse(x.json)); save(); render(); alert('Đã khôi phục.'); } catch (e) { alert('Bản sao lưu lỗi.'); } });
+  }
 }
 
 /* ---------- Hạn chế xem/sửa mã nguồn (chỉ mang tính cản trở; bảo mật thật nằm ở đăng nhập + luật Firestore) ---------- */
