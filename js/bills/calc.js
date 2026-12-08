@@ -26,17 +26,26 @@ function prevReading(roomId, month) {
   const b = S.bills[ms[ms.length - 1]][roomId];
   return b.new != null ? b.new : b.old;
 }
+const BILL_UNITS = ['Người', 'Xe', 'Phòng', 'Tháng'];
+const bRent = b => ({p: b.rentPrice ?? b.rent ?? 0, q: b.rentQty ?? 1, u: b.rentUnit || 'Phòng'});
+const bMgmt = b => ({p: b.mgmtPrice ?? b.mgmt ?? 0, q: b.mgmtQty ?? 1, u: b.mgmtUnit || 'Tháng'});
+const bWaterU = b => b.waterUnit || (S.settings.units && S.settings.units.water) || 'Người';
+const svcShown = b => (b.svc || []).filter(x => x.qty > 0);
+const xeOf = b => (b.svc || []).find(x => x.perRoom);
+const rentTxt = b => { const r = bRent(b); return `${fmtN(r.q)} ${r.u} × ${fmtN(r.p)}`; };
+const mgmtTxt = b => { const r = bMgmt(b); return `${fmtN(r.q)} ${r.u} × ${fmtN(r.p)}`; };
+const syncBillParts = b => { b.rentPrice = b.rent || 0; b.rentQty = 1; b.mgmtPrice = b.mgmt || 0; b.mgmtQty = 1; };
 const mgmtAmt = () => (S.settings.mgmt || 0) * (S.settings.qty.mgmt || 1);
 const extraAmt = () => (S.settings.extra || 0) * (S.settings.qty.extra || 1);
-const svcSnap = r => (S.settings.services || []).filter(x => x.name).map(x => { const q = x.perRoom ? ((r && r.bikes) || 0) : (x.qty || 1); return {name: x.name, price: x.price || 0, qty: q, unit: x.unit || '', amount: (x.price || 0) * q}; }).filter(x => x.qty > 0);
+const svcSnap = r => (S.settings.services || []).filter(x => x.name).map(x => { const q = x.perRoom ? ((r && r.bikes) || 0) : (x.qty || 1); return {name: x.name, perRoom: !!x.perRoom, price: x.price || 0, qty: q, unit: x.unit || '', amount: (x.price || 0) * q}; }).filter(x => x.qty > 0);
 function makeBill(r, month) {
   const old = prevReading(r.id, month);
   return {
     roomId: r.id, roomName: r.name, floor: r.floor ?? 1, tenant: roomTenant(r).name, phone: roomTenant(r).phone, paidAt: null,
     old: old != null ? old : (r.startReading || 0), new: null,
-    people: roomPeople(r), rent: r.rent || 0,
+    people: roomPeople(r), rent: r.rent || 0, rentPrice: r.rent || 0, rentQty: 1, rentUnit: 'Phòng', waterUnit: (S.settings.units && S.settings.units.water) || 'Người',
     elecPrice: r.elecPrice != null ? r.elecPrice : S.settings.elec, waterPrice: S.settings.water,
-    mgmt: r.mgmt != null ? r.mgmt : mgmtAmt(), svc: svcSnap(r),
+    mgmt: r.mgmt != null ? r.mgmt : mgmtAmt(), mgmtPrice: r.mgmt != null ? r.mgmt : (S.settings.mgmt || 0), mgmtQty: r.mgmt != null ? 1 : (S.settings.qty.mgmt || 1), mgmtUnit: (S.settings.units && S.settings.units.mgmt) || 'Tháng', svc: svcSnap(r),
     extra: r.extra != null ? r.extra : extraAmt(), extraNote: r.extra != null ? (r.extraNote || '') : (S.settings.extraNote || ''), paid: false
   };
 }

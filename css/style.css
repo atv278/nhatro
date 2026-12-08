@@ -138,3 +138,9 @@ nav button.on svg{filter:drop-shadow(0 2px 4px rgba(236,72,153,.5))}
 
 nav button{font-size:10.5px;padding-left:0;padding-right:0}
 nav button svg{width:21px;height:21px}
+
+.frow{margin-bottom:8px}.frow>label{display:block;margin-bottom:3px}
+.prow{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.prow .mny{flex:1 1 150px;min-width:140px}
+.prow .x{color:var(--muted)}
+.prow .qin{width:84px;flex:0 0 84px}

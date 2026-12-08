@@ -4,11 +4,11 @@ let inv = {blob: null, url: null, b: null};
 function invoiceCanvas(b, month) {
   month = month || ui.month;
   const c = calc(b), W = 760, P = 36, house = S.house || 'Nhà trọ';
-  const rows = [['Tiền phòng', 'Tính từ đầu tháng (01/' + month.slice(5) + '/' + month.slice(0, 4) + ')', fmt(b.rent)],
+  const rows = [['Tiền phòng', rentTxt(b) + ' · tính từ 01/' + month.slice(5) + '/' + month.slice(0, 4), fmt(b.rent)],
     ['Tiền điện', b.new == null ? 'Chưa chốt số điện' : `Số cũ ${fmtN(b.old)} → Số mới ${fmtN(b.new)} = ${fmtN(c.kwh)} kWh × ${fmtN(b.elecPrice)} VNĐ/kWh`, fmt(c.elec)],
-    ['Tiền nước', `${b.people} người × ${fmtN(b.waterPrice)} VNĐ`, fmt(c.water)],
-    ['Tiền dịch vụ', '', fmt(b.mgmt)]];
-  (b.svc || []).forEach(x => rows.push([x.name, `${fmtN(x.qty)} ${x.unit} × ${fmtN(x.price)} VNĐ`, fmt(x.amount)]));
+    ['Tiền nước', `${fmtN(b.people)} ${bWaterU(b)} × ${fmtN(b.waterPrice)} VNĐ`, fmt(c.water)],
+    ['Tiền dịch vụ', mgmtTxt(b) + ' VNĐ', fmt(b.mgmt)]];
+  svcShown(b).forEach(x => rows.push([x.name, `${fmtN(x.qty)} ${x.unit} × ${fmtN(x.price)} VNĐ`, fmt(x.amount)]));
   if (b.extra) rows.push(['Chi phí phát sinh khác', b.extraNote || '', fmt(b.extra)]);
   const H = 250 + rows.length * 66 + 120, k = 2;
   const cv = document.createElement('canvas'); cv.width = W * k; cv.height = H * k;
@@ -39,8 +39,10 @@ function invoiceCanvas(b, month) {
   g.textAlign = 'right'; g.fillStyle = '#9aa0c3'; g.font = `400 14px ${F}`; g.fillText('Cảm ơn quý khách', W - P, y);
   return cv;
 }
-const billBlob = b => new Promise(r => invoiceCanvas(b, ui.month).toBlob(r, 'image/png'));
-const billFile = (b, blob) => new File([blob], `hoadon-P${b.roomName}-${ui.month}.png`, {type: 'image/png'});
+const billMonth = new WeakMap();
+const bmOf = b => billMonth.get(b) || ui.month;
+const billBlob = b => new Promise(r => invoiceCanvas(b, bmOf(b)).toBlob(r, 'image/png'));
+const billFile = (b, blob) => new File([blob], `hoadon-P${b.roomName}-${bmOf(b)}.png`, {type: 'image/png'});
 function saveBlob(blob, name) { const u = URL.createObjectURL(blob), a = document.createElement('a'); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); }
 function sendZalo(b) {
   const ph = String(b.phone || '').replace(/[^\d+]/g, '');
