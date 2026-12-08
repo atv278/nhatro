@@ -64,7 +64,6 @@ function invoiceCanvas(b, month) {
   txt('Ghi chú:', P, y, {b: 1, s: 18});
   g.font = `17px ${F}`; const pre = '* Vui lòng thanh toán đúng hạn trước ngày ', due = `04/${p2(mm)}/${yy}`;
   txt(pre, P, y + 28, {s: 17}); const wp = g.measureText(pre).width; txt(due, P + wp, y + 28, {b: 1, s: 17});
-  if (b.paid) txt('✓ Đã thu' + (b.paidAt ? ' ngày ' + fmtDate(b.paidAt) : ''), W - P, y + 28, {b: 1, s: 18, a: 'right', c: '#15803d'});
   return cv;
 }
 const billMonth = new WeakMap();
