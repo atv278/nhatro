@@ -442,7 +442,7 @@ $('#view').addEventListener('click', e => {
   else if (act === 'hmPrev') { ui.hm = shiftMonth(ui.hm, -1); render(); }
   else if (act === 'hmNext') { ui.hm = shiftMonth(ui.hm, 1); render(); }
   else if (act === 'newContract') newContractDialog();
-  else if (act === 'liquidate') pickRoomDialog('liquidate');
+  else if (act === 'liquidate') liquidateDialog();
   else if (act === 'mkBills') { createBills(curMonth()); ui.month = curMonth(); ui.tab = 'bills'; render(); window.scrollTo(0, 0); }
   else if (act === 'readings') readingsDialog();
   else if (act === 'acct') acctDialog();
@@ -1416,6 +1416,19 @@ function newContractDialog(pre) {
     S.rooms.forEach(x => upd(x, (S.bills[m] || {})[x.id]));
     afterChange();
   };
+}
+function liquidateDialog() {
+  const d = $('#dlg2'), floors = [...S.floors].sort((a, b) => a - b), occ = r => !!activeContract(r.id) || peopleOf(r.id).length > 0;
+  const n = S.rooms.filter(occ).length;
+  d.innerHTML = `<form method="dialog" id="lqf"><h2 style="margin-bottom:4px">Thanh lý hợp đồng</h2>
+    <div class="muted" style="margin-bottom:8px">Chọn phòng cần thanh lý · <b>${n}</b>/${S.rooms.length} phòng đang có khách</div>
+    <div id="lql" style="max-height:340px;overflow-y:auto;border:1px solid var(--line);border-radius:12px;padding:0 10px">
+    ${floors.map(f => { const rs = S.rooms.filter(r => r.floor === f).sort((a, b) => nat(a.name, b.name)); return `<div style="position:sticky;top:0;background:var(--card);padding:8px 0 4px;z-index:1"><b style="color:#ec4899">Tầng ${f}</b> <span class="muted" style="font-size:13px">· ${rs.length} phòng · ${rs.filter(occ).length} đang ở</span></div>` +
+      (rs.map(r => { const o = occ(r), t = roomTenant(r), c = activeContract(r.id); return `<label class="person" style="display:flex;gap:10px;align-items:center;${o ? 'cursor:pointer' : 'opacity:.55;cursor:not-allowed'}"><input type="radio" name="rid" value="${r.id}" ${o ? '' : 'disabled'} required style="width:auto"><span style="flex:1"><b>Phòng ${esc(r.name)}</b> <span class="chip ${o ? 'bad' : ''}" style="margin-left:4px">${o ? '✖ Đã ở' : '✔ Trống'}</span><br><span class="muted" style="font-size:13px">${o ? esc(t.name || 'Có khách') + (t.phone ? ' · ' + esc(t.phone) : '') + (c ? ' · HĐ ký ' + (fmtDate(c.signed || c.start) || '—') : ' · chưa có hợp đồng') : 'Phòng trống, không cần thanh lý'}</span></span></label>`; }).join('') || '<div class="muted" style="padding:8px 0">Tầng chưa có phòng.</div>'); }).join('') || '<div class="muted" style="padding:12px 0">Chưa có phòng nào.</div>'}
+    </div>
+    <div class="row spread" style="margin-top:14px"><button type="button" class="btn" id="lqc">Hủy</button>${n ? '<button class="btn danger">Tiếp tục thanh lý</button>' : ''}</div></form>`;
+  d.showModal(); $('#lqc').onclick = () => d.close();
+  $('#lqf').onsubmit = () => { const rid = new FormData($('#lqf')).get('rid'); if (rid) setTimeout(() => endContractDialog(rid), 50); };
 }
 function pickRoomDialog(kind) {
   const d = $('#dlg2');
