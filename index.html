@@ -551,7 +551,6 @@ async function bulkInvoiceDialog() {
     d.innerHTML = `<div class="row spread" style="margin-bottom:8px"><h2>Lập phiếu thu</h2><button class="btn sm" id="bic">Đóng</button></div>
       <div class="monthbar" style="margin-bottom:8px"><button type="button" class="btn" id="bm1">‹</button><input type="month" id="bmi" value="${m}"><button type="button" class="btn" id="bm2">›</button></div>
       <div class="muted" style="margin-bottom:8px">${rooms.length} phòng có khách · ${bs.length} phiếu đã lập · ${missing} phòng chưa lập</div>
-      <button class="btn" id="biGo" style="width:100%;margin-bottom:8px">📝 Mở tab Hóa đơn (nhập số điện, thu tiền)</button>
       ${missing ? `<button class="btn primary" id="biMk" style="width:100%;margin-bottom:8px">➕ Lập phiếu cho tất cả ${missing} phòng chưa có</button>` : ''}
       ${bs.length ? `<button class="btn" id="biAll" style="width:100%">📦 Chụp & lưu tất cả ${bs.length} phiếu (1 file ZIP)</button>
       <button class="btn" id="biShare" style="width:100%;margin-top:8px">📷 Chụp & chia sẻ tất cả (iPhone: Lưu vào Ảnh)</button>` : ''}
@@ -566,7 +565,6 @@ async function bulkInvoiceDialog() {
     if (!opened) { opened = true; d.showModal(); }
     else { const old = d.querySelector('.dbk'); if (old) old.remove(); }
     $('#bic').onclick = () => d.close();
-    $('#biGo').onclick = () => { createBills(ui.month); d.close(); ui.tab = 'bills'; render(); window.scrollTo(0, 0); };
     $('#bm1').onclick = () => { ui.month = shiftMonth(ui.month, -1); paint(); }; $('#bm2').onclick = () => { ui.month = shiftMonth(ui.month, 1); paint(); };
     $('#bmi').onchange = e => { if (e.target.value) { ui.month = e.target.value; paint(); } };
     const mkAll = $('#biMk'); if (mkAll) mkAll.onclick = () => { createBills(m); paint(); };
@@ -1300,6 +1298,7 @@ function viewHome() {
       ${tile('building', 'Thêm tầng / phòng', 'floorDlg')}
       ${tile('docx', 'Thanh lý hợp đồng', 'liquidate', '', expiring)}
       ${tile('invoice', 'Lập phiếu thu', 'mkBills', '', missing)}
+      ${tile('wallet', 'Hóa đơn: nhập số điện, thu tiền', 'goTab', 'data-tab="bills"', unpaid)}
     </div>
     <h3 class="sec">Menu quản lý nhanh</h3><p class="secsub">Một số lối tắt để truy cập nhanh</p>
     <div class="tg">
