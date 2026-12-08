@@ -289,9 +289,9 @@ const IC = {
   logout: svgi('<path d="M10 4H6a2 2 0 00-2 2v12a2 2 0 002 2h4"/><path d="M14 8l4 4-4 4M18 12H9"/>'),
   coin: svgi('<circle cx="12" cy="12" r="8"/><path d="M12 7.5v9M9.5 10c0-1 1-1.7 2.5-1.7s2.5.7 2.5 1.7-1 1.4-2.5 1.7S9.5 13 9.5 14s1 1.7 2.5 1.7 2.5-.7 2.5-1.7"/>')
 };
-const TABS = [['home', IC.home, 'Trang chủ'], ['rooms', IC.door, 'Phòng'], ['people', IC.users, 'Khách thuê'], ['bills', IC.receipt, 'Hóa đơn'], ['menu', IC.menu, 'Menu']];
+const TABS = [['home', IC.home, 'Trang chủ'], ['rooms', IC.door, 'Phòng'], ['people', IC.users, 'Khách thuê'], ['invoices', IC.receipt, 'Hóa đơn'], ['menu', IC.menu, 'Menu']];
 function renderNav() {
-  $('#nav').innerHTML = TABS.map(([k, ic, l]) => `<button class="${ui.tab === k || (k === 'menu' && ['revenue', 'settings'].includes(ui.tab)) ? 'on' : ''}" data-tab="${k}"><span class="ic">${ic}</span>${l}</button>`).join('');
+  $('#nav').innerHTML = TABS.map(([k, ic, l]) => `<button class="${ui.tab === k || (k === 'invoices' && ui.tab === 'bills') || (k === 'menu' && ['revenue', 'settings'].includes(ui.tab)) ? 'on' : ''}" data-tab="${k}"><span class="ic">${ic}</span>${l}</button>`).join('');
 }
 $('#nav').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) { ui.tab = b.dataset.tab; ui.group = ''; render(); window.scrollTo(0, 0); } });
 let navLast = null, navHist = [], navBack = false;
@@ -302,13 +302,14 @@ function render() {
   const bb = $('#backBtn'); if (bb) bb.hidden = ui.tab === 'home' && !ui.group;
   const hb = $('#hback'); if (hb) hb.hidden = ui.tab === 'home' && !ui.group;
   renderNav();
-  $('#title').textContent = ui.tab === 'home' ? (S.house || 'Nhà trọ') : (TABS.find(x => x[0] === ui.tab) || [0, 0, {revenue: 'Doanh thu', settings: 'Cài đặt'}[ui.tab]])[2];
+  $('#title').textContent = ui.tab === 'home' ? (S.house || 'Nhà trọ') : (TABS.find(x => x[0] === ui.tab) || [0, 0, {revenue: 'Doanh thu', settings: 'Cài đặt', bills: 'Hóa đơn nhập số'}[ui.tab]])[2];
   paintWho();
   if (CLOUD && !cloudReady) return;
-  ({home: viewHome, menu: viewMenu, bills: viewBills, rooms: viewRooms, people: viewPeople, revenue: viewRevenue, settings: viewSettings})[ui.tab]();
+  ({home: viewHome, menu: viewMenu, bills: viewBills, invoices: viewInvoices, rooms: viewRooms, people: viewPeople, revenue: viewRevenue, settings: viewSettings})[ui.tab]();
 }
 
 /* ---------- Bills ---------- */
+const repaintBills = () => ui.tab === 'invoices' ? viewInvoices() : viewBills();
 function viewBills() {
   const m = ui.month;
   const missing = S.rooms.filter(r => isOcc(r) && !(S.bills[m] || {})[r.id]).length;
@@ -319,7 +320,6 @@ function viewBills() {
       <button class="btn" data-act="next">›</button>
     </div>
     ${missing ? `<button class="btn primary" data-act="create" style="width:100%;margin-bottom:10px">🧾 Lập tất cả hóa đơn (${missing} phòng)</button>` : ''}
-    ${monthBills(m).length ? `<button class="btn" data-act="bulkInv" style="width:100%;margin-bottom:10px">📷 Chụp ảnh tất cả hóa đơn &amp; gửi Zalo</button>` : ''}
     ${S.rooms.length === 0 ? `<div class="card empty">Chưa có phòng nào.<br><br><button class="btn primary" data-act="goRooms">Thêm phòng</button></div>` : `
     <div id="sum"></div>
     ${missing ? `<div class="card muted">${missing} phòng chưa có hóa đơn ${monthLabel(m)} (kể cả phòng quá hạn hợp đồng chưa thanh lý).</div>` : ''}
@@ -327,6 +327,50 @@ function viewBills() {
     ${!monthBills(m).length && !missing ? `<div class="card empty">Chưa có hóa đơn.</div>` : ''}`}
   `;
   updateSummary();
+}
+function viewInvoices() {
+  const m = ui.month, all = monthBills(m), bs = all.filter(isLocked), pend = all.length - bs.length;
+  $('#view').innerHTML = `
+    <div class="monthbar"><button class="btn" data-act="prev">‹</button><input type="month" id="monthIn" value="${m}"><button class="btn" data-act="next">›</button></div>
+    ${bs.length ? `<button class="btn primary" data-act="capAll" style="width:100%;margin-bottom:8px">📦 Chụp & lưu tất cả ${bs.length} hóa đơn (1 file ZIP)</button>
+      <button class="btn" data-act="shareAll" style="width:100%;margin-bottom:10px">📷 Chụp & chia sẻ tất cả (iPhone: Lưu vào Ảnh)</button>` : ''}
+    ${pend ? `<div class="card muted">${pend} phòng chưa chốt số nên chưa có hóa đơn. Vào <b>Hóa đơn nhập số</b> ở Trang chủ để nhập số điện và chốt.</div>` : ''}
+    ${bs.length ? [...new Set(bs.map(floorOf))].map(f => `<h3 class="floorh">${floorLbl(f)}</h3><div class="cards">${bs.filter(b => floorOf(b) === f).map(invCard).join('')}</div>`).join('') : `<div class="card empty">Chưa có hóa đơn đã chốt số cho ${monthLabel(m)}.</div>`}`;
+}
+function invCard(b) {
+  const c = calc(b), row = (l, v) => `<div style="display:flex;justify-content:space-between;gap:10px"><span>${l}</span><span>${v}</span></div>`;
+  return `<div class="card">
+    <div class="room-head"><div><h3>Phòng ${esc(b.roomName)}</h3><div class="muted">${esc(b.tenant) || '—'}${b.phone ? ' · ' + esc(b.phone) : ''}</div></div><div class="total">${fmt(c.total)}</div></div>
+    <div class="lines">
+      ${row('Số điện', `${fmtN(b.old)} → ${fmtN(b.new)} = ${fmtN(c.kwh)} kWh`)}
+      ${row('Tiền phòng', fmt(b.rent))}
+      ${row(`Tiền điện (${fmtN(c.kwh)} kWh × ${fmtN(b.elecPrice)})`, fmt(c.elec))}
+      ${row(`Tiền nước (${b.people} người × ${fmtN(b.waterPrice)})`, fmt(c.water))}
+      ${row('Tiền dịch vụ', fmt(b.mgmt))}
+      ${(b.svc || []).map(x => row(`${esc(x.name)} (${fmtN(x.qty)} ${esc(x.unit)} × ${fmtN(x.price)})`, fmt(x.amount))).join('')}
+      ${b.extra ? row('Chi phí phát sinh' + (b.extraNote ? ': ' + esc(b.extraNote) : ''), fmt(b.extra)) : ''}
+    </div>
+    <button class="btn sm primary" style="margin-top:10px" data-act="capRoom" data-room="${b.roomId}">📷 Chụp ảnh hóa đơn</button>
+  </div>`;
+}
+async function capRoom(b) {
+  const blob = await billBlob(b), f = billFile(b, blob);
+  try { if (navigator.canShare && navigator.canShare({files: [f]})) { await navigator.share({files: [f], title: 'Hóa đơn phòng ' + b.roomName}); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
+  saveBlob(blob, f.name);
+}
+async function capAll(btn, share) {
+  const bs = monthBills(ui.month).filter(isLocked), t = btn.textContent; btn.disabled = true; btn.textContent = 'Đang tạo ảnh…';
+  try {
+    const out = []; for (const b of bs) out.push({b, blob: await billBlob(b)});
+    if (share) {
+      const files = out.map(({b, blob}) => billFile(b, blob));
+      try { if (navigator.canShare && navigator.canShare({files})) await navigator.share({files, title: 'Hóa đơn ' + monthLabel(ui.month)}); else alert('Thiết bị này không hỗ trợ chia sẻ nhiều ảnh. Hãy dùng nút ZIP.'); } catch (e) {}
+    } else {
+      const files = [];
+      for (const {b, blob} of out) files.push({name: `hoadon-${ui.month}-tang${floorOf(b)}-P${String(b.roomName).replace(/[^\p{L}\p{N}]+/gu, '-')}.png`, data: new Uint8Array(await blob.arrayBuffer())});
+      saveBlob(makeZip(files), `hoadon-${ui.month}.zip`);
+    }
+  } finally { btn.disabled = false; btn.textContent = t; }
 }
 function floorGroups(bs) {
   const fl = [...new Set(bs.map(floorOf))];
@@ -346,6 +390,7 @@ function billCard(b) {
     </div>
     ${(() => { const pv = prevBillOf(id, ui.month); return pv ? `<div class="muted" style="font-size:12.5px;margin:4px 0 0">Tháng trước (${monthLabel(pv.m)}): số cũ ${fmtN(pv.b.old)} → số mới ${pv.b.new == null ? '—' : fmtN(pv.b.new)}</div>` : ''; })()}
     <div class="lines">
+      <div class="muted"><span data-out="reading"></span><span></span></div>
       <div><span>Tiền phòng</span><span data-out="rent"></span></div>
       <div><span data-out="elecLbl"></span><span data-out="elec"></span></div>
       <div><span data-out="waterLbl"></span><span data-out="water"></span></div>
@@ -354,8 +399,7 @@ function billCard(b) {
       <div data-out-svc style="display:block;padding:0"></div>
     </div>
     <div class="row spread" style="margin-top:10px">
-      <div class="row" style="gap:8px"><label class="paid"><input type="checkbox" data-f="paid" ${b.paid ? 'checked' : ''}> Đã thu</label>
-        <input type="date" data-f="paidAt" value="${b.paidAt || ''}" style="width:auto" ${b.paid ? '' : 'hidden'} title="Ngày thu tiền"></div>
+      <div class="muted" data-out="state"></div>
       ${isLocked(b) ? `<div class="row" style="gap:6px"><button class="btn sm" data-act="unlockBill" data-room="${id}">🔓 Mở chốt</button><button class="btn sm primary" data-act="invoice" data-room="${id}">👁 Xem hóa đơn</button></div>` : `<button class="btn sm primary" data-act="lockBill" data-room="${id}">🔒 Chốt số</button>`}
     </div>
     <details><summary>Chỉnh giá / chi phí phát sinh / người thuê</summary>
@@ -383,12 +427,12 @@ function paintCard(card) {
   set('waterLbl', `Tiền nước (${b.people} người × ${fmtN(b.waterPrice)})`);
   set('water', fmt(c.water));
   set('mgmt', fmt(b.mgmt));
-  const pd = card.querySelector('[data-f="paidAt"]'); pd.hidden = !b.paid; if (document.activeElement !== pd) pd.value = b.paidAt || '';
+  set('reading', b.new == null ? `Số cũ ${fmtN(b.old)} → số mới chưa nhập` : `Số cũ ${fmtN(b.old)} → số mới ${fmtN(b.new)} = ${fmtN(c.kwh)} kWh`);
   set('extraLbl', 'Chi phí phát sinh' + (b.extraNote ? ': ' + b.extraNote : ''));
   set('extra', fmt(b.extra));
-  const sv = card.querySelector('[data-out-svc]'); if (sv) sv.innerHTML = (b.svc || []).map(x => `<div style="display:flex;justify-content:space-between;gap:10px"><span>${esc(x.name)} (${fmtN(x.qty)} ${esc(x.unit)})</span><span>${fmt(x.amount)}</span></div>`).join('');
+  const sv = card.querySelector('[data-out-svc]'); if (sv) sv.innerHTML = (b.svc || []).map(x => `<div style="display:flex;justify-content:space-between;gap:10px"><span>${esc(x.name)} (${fmtN(x.qty)} ${esc(x.unit)} × ${fmtN(x.price)})</span><span>${fmt(x.amount)}</span></div>`).join('');
   card.querySelector('[data-out-row="extra"]').style.display = b.extra ? '' : 'none';
-  set('state', c.bad ? 'Số mới nhỏ hơn số cũ!' : b.paid ? '✓ Đã thu' + (b.paidAt ? ' ' + fmtDate(b.paidAt) : '') : 'Chưa thu', c.bad ? 'bad' : b.paid ? 'good' : 'warn');
+  set('state', c.bad ? 'Số mới nhỏ hơn số cũ!' : isLocked(b) ? '🔒 Đã chốt số' : 'Chưa chốt số', c.bad ? 'bad' : isLocked(b) ? 'good' : 'warn');
 }
 function updateSummary() {
   const box = $('#sum'); if (!box) return;
@@ -397,8 +441,7 @@ function updateSummary() {
   bs.forEach(b => { const c = calc(b); total += c.total; kwh += c.kwh; rent += b.rent || 0; elec += c.elec; water += c.water; svc += (b.mgmt || 0) + c.svc; extra += b.extra || 0; if (b.paid) { paid += c.total; n++; } });
   box.innerHTML = `<div class="grid stats">
     <div class="stat"><small>Tổng phải thu</small><b>${fmt(total)}</b></div>
-    <div class="stat"><small>Đã thu (${n}/${bs.length} phòng)</small><b class="good">${fmt(paid)}</b></div>
-    <div class="stat"><small>Còn thiếu</small><b class="${total - paid ? 'warn' : ''}">${fmt(total - paid)}</b></div>
+    <div class="stat"><small>Đã chốt số</small><b class="good">${bs.filter(isLocked).length}/${bs.length} phòng</b></div>
     <div class="stat"><small>Điện đã sử dụng</small><b>${fmtN(kwh)} kWh</b></div></div>
     <div class="card"><h3 style="font-size:15px;margin-bottom:6px">Danh mục thu ${monthLabel(ui.month)}</h3><div class="lines" style="border:0;margin:0;padding:0">
       <div><span>Tiền phòng</span><span>${fmt(rent)}</span></div>
@@ -410,7 +453,7 @@ function updateSummary() {
 }
 $('#view').addEventListener('input', e => {
   const t = e.target;
-  if (t.id === 'monthIn') { if (t.value) { ui.month = t.value; viewBills(); } return; }
+  if (t.id === 'monthIn') { if (t.value) { ui.month = t.value; repaintBills(); } return; }
   if (t.id === 'hmIn') { if (t.value) { ui.hm = t.value; render(); } return; }
   if (t.id === 'q') { ui.q = t.value; paintPeople(); return; }
   if (t.id === 'pf') { ui.pf = t.value; paintPeople(); return; }
@@ -427,8 +470,8 @@ $('#view').addEventListener('input', e => {
 $('#view').addEventListener('click', e => {
   const a = e.target.closest('[data-act]'); if (!a) return;
   const act = a.dataset.act, rid = a.dataset.room;
-  if (act === 'prev') { ui.month = shiftMonth(ui.month, -1); viewBills(); }
-  else if (act === 'next') { ui.month = shiftMonth(ui.month, 1); viewBills(); }
+  if (act === 'prev') { ui.month = shiftMonth(ui.month, -1); repaintBills(); }
+  else if (act === 'next') { ui.month = shiftMonth(ui.month, 1); repaintBills(); }
   else if (act === 'create') { createBills(ui.month); viewBills(); }
   else if (act === 'goRooms') { ui.tab = 'rooms'; render(); }
   else if (act === 'delBill') { if (confirm('Xóa hóa đơn phòng này của ' + monthLabel(ui.month) + '?')) { delete S.bills[ui.month][rid]; save(); viewBills(); } }
@@ -441,6 +484,8 @@ $('#view').addEventListener('click', e => {
     } else { if (b.paid && !confirm('Phòng này đã thu tiền. Vẫn mở chốt để sửa?')) return; b.locked = false; }
     save(); card.outerHTML = billCard(b); updateSummary();
   }
+  else if (act === 'capRoom') capRoom(S.bills[ui.month][rid]);
+  else if (act === 'capAll' || act === 'shareAll') capAll(a, act === 'shareAll');
   else if (act === 'invoice') showInvoice(S.bills[ui.month][rid]);
   else if (act === 'addFloor') { S.floors.push(Math.max(0, ...S.floors) + 1); save(); viewRooms(); }
   else if (act === 'delFloor') { S.floors = S.floors.filter(f => f !== Number(a.dataset.floor)); save(); viewRooms(); }
@@ -1306,13 +1351,13 @@ function viewHome() {
       ${tile('userplus', 'Thêm khách', 'addPerson')}
       ${tile('building', 'Thêm tầng / phòng', 'floorDlg')}
       ${tile('docx', 'Thanh lý hợp đồng', 'liquidate', '', expiring)}
-      ${tile('wallet', 'Hóa đơn: nhập số điện, thu tiền', 'goTab', 'data-tab="bills"', unpaid)}
+      ${tile('wallet', 'Hóa đơn nhập số: điện, nước, dịch vụ', 'goTab', 'data-tab="bills"', Math.max(0, bs.length - bs.filter(isLocked).length))}
     </div>
     <h3 class="sec">Menu quản lý nhanh</h3><p class="secsub">Một số lối tắt để truy cập nhanh</p>
     <div class="tg">
       ${tile('door', 'Danh sách phòng', 'goTab', 'data-tab="rooms"', rented + '/' + S.rooms.length)}
       ${tile('users', 'Danh sách khách thuê', 'goTab', 'data-tab="people"', residents)}
-      ${tile('receipt', 'Danh sách hóa đơn', 'goTab', 'data-tab="bills"', bs.length)}
+      ${tile('receipt', 'Danh sách hóa đơn', 'goTab', 'data-tab="invoices"', bs.filter(isLocked).length)}
       ${tile('building', 'Chi tiết phòng', 'openGroup', 'data-g="rooms"')}
       ${tile('coin', 'Thu tiền cả nhà', 'openGroup', 'data-g="money"')}
       ${tile('chart', 'Doanh thu', 'goTab', 'data-tab="revenue"')}
