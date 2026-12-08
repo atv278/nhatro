@@ -75,6 +75,13 @@ th{color:var(--muted);font-weight:600;font-size:12.5px}
 .legend s{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;text-decoration:none}
 dialog{border:1px solid var(--line);border-radius:16px;background:var(--card);color:var(--ink);width:min(520px,calc(100vw - 24px));padding:18px;max-height:92vh}
 dialog::backdrop{background:rgba(0,0,0,.45)}
+body.locked header,body.locked main,body.locked nav{display:none}
+#gate{display:none} body.locked #gate{display:block}
+.gate{max-width:400px;margin:0 auto;padding:calc(40px + env(safe-area-inset-top)) 16px}
+.chip.warn{background:none;border:1px solid var(--warn);color:var(--warn)}
+.chip.bad{background:none;border:1px solid var(--bad);color:var(--bad)}
+.person{border-top:1px solid var(--line);padding:9px 0}.person:first-of-type{border-top:0}
+header .btn.sm{padding:3px 9px}
 .floorh{font-size:16px;margin:14px 0 8px;color:var(--brand)}
 .empty{text-align:center;padding:36px 12px;color:var(--muted)}
 #printArea{display:none}
@@ -91,11 +98,17 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 <header><div class="row spread"><h1 id="title">Hóa đơn</h1><span class="muted" id="sub"></span></div></header>
 <main id="view"></main>
 <nav id="nav"></nav>
+<div id="gate"></div>
 <dialog id="dlg"></dialog>
+<dialog id="dlg2"></dialog>
 <div id="printArea"></div>
 
-<script>
+<script type="module">
 'use strict';
+/* Cấu hình Firebase (dán thông tin dự án của bạn vào đây). Để trống apiKey = chế độ thử, không đăng nhập. */
+const FIREBASE_CONFIG = {apiKey: 'AIzaSyCmvYCN3WRfqvcfAetUAZR25dBFLE85hjo', authDomain: 'nhatro-quanly.firebaseapp.com', projectId: 'nhatro-quanly', storageBucket: 'nhatro-quanly.firebasestorage.app', messagingSenderId: '921979296159', appId: '1:921979296159:web:894f2ecb69e6933fb345aa'};
+const ADMIN_ID = 'atv', EMAIL_DOMAIN = '@nhatro.app';
+const CLOUD = !!FIREBASE_CONFIG.apiKey;
 const KEY = 'quanlynhatro.v1';
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -110,8 +123,8 @@ const shiftMonth = (m, k) => { const [y, mo] = m.split('-').map(Number); const d
 const monthLabel = m => 'Tháng ' + Number(m.slice(5)) + '/' + m.slice(0, 4);
 
 /* ---------- State ---------- */
-let S = load();
-let ui = {tab: 'bills', month: curMonth(), year: new Date().getFullYear()};
+let S = CLOUD ? normalize(null) : load();
+let ui = {tab: 'bills', month: curMonth(), year: new Date().getFullYear(), q: '', pf: 'all'};
 function load() {
   let d = null;
   try { d = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
@@ -120,6 +133,7 @@ function load() {
 function normalize(d) {
   d = d || {settings: {elec: 3500, water: 100000, mgmt: 0}, rooms: [], bills: {}};
   d.house = d.house || '';
+  d.people = d.people || []; d.contracts = d.contracts || [];
   d.rooms.forEach(r => { if (!r.floor) r.floor = 1; });
   if (!d.floors || !d.floors.length) d.floors = [...new Set(d.rooms.map(r => r.floor))].sort((a, b) => a - b);
   if (!d.floors.length) d.floors = [1];
@@ -129,7 +143,11 @@ const today = () => { const d = new Date(); return d.getFullYear() + '-' + Strin
 const fmtDate = s => s ? s.split('-').reverse().join('/') : '';
 const roomOf = id => S.rooms.find(r => r.id === id);
 const floorOf = b => b.floor || (roomOf(b.roomId) || {}).floor || 1;
-function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+function save() {
+  if (!CLOUD) { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} return; }
+  if (!cloudReady) return;
+  setStatus('saving'); clearTimeout(syncTimer); syncTimer = setTimeout(pushDocs, 300);
+}
 
 /* ---------- Calculation ---------- */
 function calc(b) {
@@ -153,9 +171,9 @@ function createBills(month) {
     if (S.bills[month][r.id]) return;
     const old = prevReading(r.id, month);
     S.bills[month][r.id] = {
-      roomId: r.id, roomName: r.name, floor: r.floor || 1, tenant: r.tenant || '', phone: r.phone || '', paidAt: null,
+      roomId: r.id, roomName: r.name, floor: r.floor || 1, tenant: roomTenant(r).name, phone: roomTenant(r).phone, paidAt: null,
       old: old != null ? old : (r.startReading || 0), new: null,
-      people: r.people || 0, rent: r.rent || 0,
+      people: roomPeople(r), rent: r.rent || 0,
       elecPrice: S.settings.elec, waterPrice: S.settings.water,
       mgmt: r.mgmt != null ? r.mgmt : S.settings.mgmt,
       extra: 0, extraNote: '', paid: false
@@ -165,7 +183,7 @@ function createBills(month) {
 }
 
 /* ---------- Shell ---------- */
-const TABS = [['bills', '🧾', 'Hóa đơn'], ['rooms', '🏠', 'Phòng'], ['revenue', '📊', 'Doanh thu'], ['settings', '⚙️', 'Cài đặt']];
+const TABS = [['bills', '🧾', 'Hóa đơn'], ['rooms', '🏠', 'Phòng'], ['people', '👥', 'Khách'], ['revenue', '📊', 'Doanh thu'], ['settings', '⚙️', 'Cài đặt']];
 function renderNav() {
   $('#nav').innerHTML = TABS.map(([k, ic, l]) => `<button class="${ui.tab === k ? 'on' : ''}" data-tab="${k}"><span class="ic">${ic}</span>${l}</button>`).join('');
 }
@@ -174,8 +192,9 @@ function render() {
   renderNav();
   const t = TABS.find(x => x[0] === ui.tab);
   $('#title').textContent = t[2];
-  $('#sub').textContent = '';
-  ({bills: viewBills, rooms: viewRooms, revenue: viewRevenue, settings: viewSettings})[ui.tab]();
+  paintWho();
+  if (CLOUD && !cloudReady) return;
+  ({bills: viewBills, rooms: viewRooms, people: viewPeople, revenue: viewRevenue, settings: viewSettings})[ui.tab]();
 }
 
 /* ---------- Bills ---------- */
@@ -276,6 +295,8 @@ function updateSummary() {
 $('#view').addEventListener('input', e => {
   const t = e.target;
   if (t.id === 'monthIn') { if (t.value) { ui.month = t.value; viewBills(); } return; }
+  if (t.id === 'q') { ui.q = t.value; paintPeople(); return; }
+  if (t.id === 'pf') { ui.pf = t.value; paintPeople(); return; }
   const f = t.dataset.f, card = t.closest('.card[data-room]');
   if (ui.tab !== 'bills' || !f || !card) return;
   const b = S.bills[ui.month][card.dataset.room];
@@ -305,6 +326,13 @@ $('#view').addEventListener('click', e => {
   else if (act === 'yNext') { ui.year++; viewRevenue(); }
   else if (act === 'export') exportData();
   else if (act === 'reset') resetAll();
+  else if (act === 'roomDetail') roomDetail(rid);
+  else if (act === 'viewRoom') roomDetail(rid);
+  else if (act === 'addPerson') personDialog();
+  else if (act === 'editPerson') personDialog(a.dataset.id);
+  else if (act === 'logout') doLogout();
+  else if (act === 'chpw') pwDialog();
+  else if (['approve', 'reject', 'revoke'].includes(act)) accountAction(act, a);
 });
 /* ---------- Invoice (image) ---------- */
 let inv = {blob: null, url: null, b: null};
@@ -382,14 +410,16 @@ function viewRooms() {
         <div class="row"><button class="btn sm primary" data-act="addRoomFloor" data-floor="${f}">+ Thêm phòng</button>${rooms.length ? '' : `<button class="btn sm danger" data-act="delFloor" data-floor="${f}">Xóa tầng</button>`}</div></div>
         <div class="cards">${rooms.map(r => `
         <div class="card">
-          <div class="room-head"><div><h3>Phòng ${esc(r.name)}</h3><div class="muted">${esc(r.tenant) || 'Chưa có người thuê'}${r.phone ? ' · ' + esc(r.phone) : ''}</div></div>
+          <div class="room-head"><div><h3>Phòng ${esc(r.name)}</h3><div class="muted">${esc(roomTenant(r).name) || 'Chưa có người thuê'}${roomTenant(r).phone ? ' · ' + esc(roomTenant(r).phone) : ''}</div></div>
           <span class="chip ${r.active ? '' : 'off'}">${r.active ? 'Đang thuê' : 'Trống'}</span></div>
           <div class="lines" style="border:0;margin:0;padding:0">
             <div><span>Giá phòng</span><span>${fmt(r.rent)}</span></div>
-            <div><span>Số người</span><span>${r.people}</span></div>
+            <div><span>Người ở</span><span>${roomPeople(r)} người</span></div>
+            ${(() => { const t = tamtruInfo(r.id); return t.n ? `<div><span>Tạm trú</span><span class="${t.done === t.n ? 'good' : 'warn'}">${t.done}/${t.n} đã khai báo</span></div>` : ''; })()}
+            ${(() => { const c = activeContract(r.id); if (!c) return '<div><span>Hợp đồng</span><span class="muted">Chưa có</span></div>'; const [t, cl] = contractState(c); return `<div><span>Hợp đồng</span><span class="${cl === 'bad' ? 'bad' : cl === 'warn' ? 'warn' : 'good'}">${t}</span></div>`; })()}
             <div><span>Tiền dịch vụ</span><span>${fmt(r.mgmt != null ? r.mgmt : S.settings.mgmt)}</span></div>
           </div>
-          <button class="btn sm" style="margin-top:10px" data-act="editRoom" data-room="${r.id}">Sửa</button>
+          <div class="row" style="margin-top:10px"><button class="btn sm primary" data-act="roomDetail" data-room="${r.id}">👥 Người ở & hợp đồng</button><button class="btn sm" data-act="editRoom" data-room="${r.id}">Sửa</button></div>
         </div>`).join('')}</div>`;
     }).join('')}`;
 }
@@ -402,7 +432,7 @@ function roomDialog(id, floor) {
       <div><label>Tầng</label><select name="floor">${[...S.floors].sort((a, b) => a - b).map(f => `<option value="${f}" ${f === r.floor ? 'selected' : ''}>Tầng ${f}</option>`).join('')}</select></div>
       <div><label>Số phòng</label><input name="name" required value="${esc(r.name)}"></div>
       <div><label>Giá phòng / tháng</label><input name="rent" type="number" inputmode="numeric" min="0" value="${r.rent}"></div>
-      <div><label>Số người ở</label><input name="people" type="number" inputmode="numeric" min="0" value="${r.people}"></div>
+      <div><label>Số người ở (tự tính nếu đã nhập danh sách người ở)</label><input name="people" type="number" inputmode="numeric" min="0" value="${r.people}"></div>
       <div><label>Tiền dịch vụ (trống = mặc định)</label><input name="mgmt" type="number" inputmode="numeric" min="0" value="${r.mgmt ?? ''}" placeholder="${S.settings.mgmt}"></div>
       <div><label>Người thuê</label><input name="tenant" value="${esc(r.tenant)}"></div>
       <div><label>Số điện thoại</label><input name="phone" type="tel" value="${esc(r.phone)}"></div>
@@ -467,8 +497,13 @@ function viewRevenue() {
 
 /* ---------- Settings ---------- */
 function viewSettings() {
-  const s = S.settings;
+  const s = S.settings, admin = !CLOUD || (me && me.admin);
   $('#view').innerHTML = `
+    <div class="card"><h3 style="margin-bottom:6px">Tài khoản</h3>
+      ${CLOUD && me ? `<p style="margin:0 0 10px">Đang đăng nhập: <b>${esc(me.id)}</b> <span class="chip">${me.admin ? 'Quản trị viên' : 'Nhân viên'}</span></p>
+        <div class="row"><button class="btn" data-act="chpw">Đổi mật khẩu</button><button class="btn" data-act="logout">Đăng xuất</button></div>`
+        : '<p class="muted" style="margin:0">Chế độ thử: chưa kết nối đám mây nên chưa có đăng nhập và dữ liệu chỉ lưu trên thiết bị này.</p>'}</div>
+    ${CLOUD && me && me.admin ? `<div class="card"><h3 style="margin-bottom:6px">Quản lý tài khoản</h3><p class="muted" style="margin:0 0 10px">Người mới đăng ký sẽ hiện ở đây để bạn duyệt.</p><div id="accBox" class="muted">Đang tải…</div></div>` : ''}
     <div class="card"><h3 style="margin-bottom:8px">Thông tin nhà trọ</h3>
       <label>Tên nhà trọ (in trên hóa đơn)</label><input type="text" data-h="1" value="${esc(S.house)}" placeholder="VD: Nhà trọ Hoa Mai"></div>
     <div class="card"><h3 style="margin-bottom:4px">Giá mặc định</h3>
@@ -479,10 +514,11 @@ function viewSettings() {
         <div><label>Tiền dịch vụ (đ / phòng / tháng)</label><input type="number" inputmode="numeric" min="0" data-s="mgmt" value="${s.mgmt}"></div>
       </div></div>
     <div class="card"><h3 style="margin-bottom:4px">Sao lưu dữ liệu</h3>
-      <p class="muted" style="margin:0 0 10px">Dữ liệu lưu trên trình duyệt của thiết bị này. Hãy xuất file để sao lưu hoặc chuyển sang máy khác.</p>
+      <p class="muted" style="margin:0 0 10px">${CLOUD ? 'Dữ liệu được tự động lưu lên đám mây và dùng chung trên mọi thiết bị đăng nhập. Bạn vẫn có thể xuất thêm một file sao lưu.' : 'Dữ liệu lưu trên trình duyệt của thiết bị này. Hãy xuất file để sao lưu hoặc chuyển sang máy khác.'}</p>
       <div class="row"><button class="btn primary" data-act="export">Xuất file sao lưu</button>
-      <label class="btn" style="margin:0;color:var(--ink)">Nhập file<input type="file" id="imp" accept="application/json" hidden></label>
-      <button class="btn danger" data-act="reset">Xóa tất cả</button></div></div>`;
+      ${admin ? `<label class="btn" style="margin:0;color:var(--ink)">Nhập file<input type="file" id="imp" accept="application/json" hidden></label>
+      <button class="btn danger" data-act="reset">Xóa tất cả</button>` : ''}</div></div>`;
+  if (CLOUD && me && me.admin) loadAccounts();
 }
 $('#view').addEventListener('input', e => { if (e.target.dataset.h) { S.house = e.target.value; save(); return; } const k = e.target.dataset.s; if (k) { S.settings[k] = num(e.target.value) ?? 0; save(); } });
 $('#view').addEventListener('change', e => {
@@ -505,10 +541,366 @@ function resetAll() {
 function loadSample() {
   const names = [['101', 2200000, 2, 'Nguyễn Văn An'], ['102', 2500000, 3, 'Trần Thị Bình'], ['201', 2800000, 1, 'Lê Hoàng Cường'], ['202', 2800000, 2, '']];
   S.rooms = names.map(([name, rent, people, tenant], i) => ({id: uid(), floor: i < 2 ? 1 : 2, name, rent, people, tenant, phone: '09' + (10000000 + i * 1111111), mgmt: null, startReading: 100 * (i + 1), active: !!tenant || i < 3}));
-  S.floors = [1, 2]; S.house = S.house || 'Nhà trọ Hoa Mai'; S.settings.mgmt = 50000; save(); render();
+  S.floors = [1, 2]; S.house = S.house || 'Nhà trọ Hoa Mai'; S.settings.mgmt = 50000;
+  S.people = []; S.contracts = [];
+  const soon = new Date(); soon.setDate(soon.getDate() + 20);
+  const soonStr = soon.getFullYear() + '-' + String(soon.getMonth() + 1).padStart(2, '0') + '-' + String(soon.getDate()).padStart(2, '0');
+  S.rooms.forEach((r, i) => {
+    if (!r.tenant) return;
+    for (let k = 0; k < r.people; k++) S.people.push({id: uid(), name: k ? 'Người ở ' + (k + 1) + ' (P' + r.name + ')' : r.tenant, phone: k ? '' : r.phone, cccd: '0790' + (10000000 + i * 100 + k), dob: '', hometown: 'Long An', plate: '', roomId: r.id, moveIn: '2026-01-05', moveOut: '', tamtru: k === 1 ? 'no' : 'yes', tamtruDate: k === 1 ? '' : '2026-01-10', note: ''});
+    S.contracts.push({id: uid(), roomId: r.id, tenantId: S.people.find(p => p.roomId === r.id).id, start: '2026-01-05', end: i === 0 ? soonStr : '2027-01-04', deposit: r.rent, note: '', ended: ''});
+  });
+  save(); render();
 }
 
-render();
+/* ================= Khách, người ở, hợp đồng ================= */
+const norm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
+const peopleOf = rid => S.people.filter(p => p.roomId === rid && !p.moveOut);
+const personOf = id => S.people.find(p => p.id === id);
+const roomPeople = r => peopleOf(r.id).length || r.people || 0;
+const contractsOf = rid => S.contracts.filter(c => c.roomId === rid).sort((a, b) => (b.start || '').localeCompare(a.start || ''));
+const activeContract = rid => contractsOf(rid).find(c => !c.ended);
+function roomTenant(r) {
+  const c = activeContract(r.id), p = (c && personOf(c.tenantId)) || peopleOf(r.id)[0];
+  return {name: p ? p.name : (r.tenant || ''), phone: p ? (p.phone || '') : (r.phone || '')};
+}
+function tamtruInfo(rid) { const ps = peopleOf(rid); return {n: ps.length, done: ps.filter(p => p.tamtru === 'yes').length}; }
+function contractState(c) {
+  if (c.ended) return ['Đã kết thúc ' + fmtDate(c.ended), 'off'];
+  if (!c.end) return ['Đang hiệu lực', 'ok'];
+  const days = Math.ceil((new Date(c.end + 'T00:00:00') - new Date(today() + 'T00:00:00')) / 864e5);
+  if (days < 0) return ['Quá hạn ' + (-days) + ' ngày', 'bad'];
+  if (days <= 30) return ['Sắp hết hạn (' + days + ' ngày)', 'warn'];
+  return ['Đang hiệu lực', 'ok'];
+}
+function syncBillPeople() {
+  Object.values(S.bills[ui.month] || {}).forEach(b => {
+    const r = roomOf(b.roomId); if (!r || b.paid) return;
+    const n = peopleOf(r.id).length; if (n) b.people = n;
+    const t = roomTenant(r); if (t.name) { b.tenant = t.name; b.phone = t.phone; }
+  });
+}
+let detailRoom = null;
+$('#dlg').addEventListener('close', () => { detailRoom = null; });
+function afterChange() { syncBillPeople(); save(); render(); if (detailRoom && $('#dlg').open) roomDetail(detailRoom); }
+
+function personLine(p, inRoom) {
+  const tt = p.tamtru === 'yes' ? `<span class="chip">Đã tạm trú${p.tamtruDate ? ' ' + fmtDate(p.tamtruDate) : ''}</span>` : '<span class="chip warn">Chưa tạm trú</span>';
+  const meta = [p.phone && '📞 ' + esc(p.phone), p.cccd && 'CCCD ' + esc(p.cccd), p.moveIn && 'vào ' + fmtDate(p.moveIn), p.moveOut && 'rời ' + fmtDate(p.moveOut)].filter(Boolean).join(' · ');
+  return `<div class="person"><div class="row spread"><b>${esc(p.name)}</b>${inRoom ? tt : ''}</div>
+    <div class="muted" style="font-size:13px">${meta}</div>
+    <div class="row" style="margin-top:6px"><button class="btn sm" data-rd="editPerson" data-id="${p.id}">Sửa</button>${inRoom ? `<button class="btn sm danger" data-rd="leave" data-id="${p.id}">Cho rời phòng</button>` : ''}</div></div>`;
+}
+function roomDetail(rid) {
+  const r = roomOf(rid); if (!r) return;
+  detailRoom = rid;
+  const ps = peopleOf(rid), past = S.people.filter(p => p.roomId === rid && p.moveOut), cs = contractsOf(rid), d = $('#dlg');
+  d.innerHTML = `<div class="row spread" style="margin-bottom:6px"><h2>Phòng ${esc(r.name)} <span class="chip">Tầng ${r.floor}</span></h2><button class="btn sm" data-rd="close">Đóng</button></div>
+    <div class="muted">Giá phòng ${fmt(r.rent)} · ${ps.length} người đang ở</div>
+    <h3 class="floorh">Người ở (${ps.length})</h3>
+    ${ps.map(p => personLine(p, true)).join('') || '<div class="muted">Chưa có ai trong phòng.</div>'}
+    <div class="row" style="margin-top:8px"><button class="btn sm primary" data-rd="addPerson">+ Thêm người</button><button class="btn sm" data-rd="pick">+ Chọn khách đã có</button></div>
+    <h3 class="floorh">Hợp đồng</h3>
+    ${cs.map(c => { const [t, cl] = contractState(c), p = personOf(c.tenantId); return `<div class="person"><div class="row spread"><b>${p ? esc(p.name) : '(không rõ)'}</b><span class="chip ${cl}">${t}</span></div>
+      <div class="muted" style="font-size:13px">${fmtDate(c.start) || '—'} → ${c.end ? fmtDate(c.end) : 'không thời hạn'}${c.deposit ? ' · Cọc ' + fmt(c.deposit) : ''}${c.note ? ' · ' + esc(c.note) : ''}</div>
+      <div class="row" style="margin-top:6px"><button class="btn sm" data-rd="editContract" data-id="${c.id}">Sửa</button>${c.ended ? '' : `<button class="btn sm" data-rd="endContract" data-id="${c.id}">Kết thúc</button>`}<button class="btn sm danger" data-rd="delContract" data-id="${c.id}">Xóa</button></div></div>`; }).join('') || '<div class="muted">Chưa có hợp đồng.</div>'}
+    <div style="margin-top:8px"><button class="btn sm primary" data-rd="addContract">+ Thêm hợp đồng</button></div>
+    ${past.length ? `<details><summary>Người đã rời (${past.length})</summary>${past.map(p => personLine(p, false)).join('')}</details>` : ''}`;
+  if (!d.open) d.showModal();
+}
+$('#dlg').addEventListener('click', e => {
+  const a = e.target.closest('[data-rd]'); if (!a || !detailRoom) return;
+  const k = a.dataset.rd, id = a.dataset.id;
+  if (k === 'close') $('#dlg').close();
+  else if (k === 'addPerson') personDialog(null, detailRoom);
+  else if (k === 'pick') pickDialog(detailRoom);
+  else if (k === 'editPerson') personDialog(id);
+  else if (k === 'leave') { const p = personOf(id); if (p && confirm('Cho ' + p.name + ' rời phòng?')) { p.moveOut = today(); afterChange(); } }
+  else if (k === 'addContract') contractDialog(null, detailRoom);
+  else if (k === 'editContract') contractDialog(id);
+  else if (k === 'endContract') { const c = S.contracts.find(x => x.id === id); if (c && confirm('Kết thúc hợp đồng này?')) { c.ended = today(); afterChange(); } }
+  else if (k === 'delContract') { if (confirm('Xóa hợp đồng này?')) { S.contracts = S.contracts.filter(x => x.id !== id); afterChange(); } }
+});
+const roomOptions = sel => [...S.rooms].sort((a, b) => (a.floor - b.floor) || nat(a.name, b.name)).map(r => `<option value="${r.id}" ${r.id === sel ? 'selected' : ''}>Tầng ${r.floor} · Phòng ${esc(r.name)}</option>`).join('');
+function personDialog(pid, rid) {
+  const p = personOf(pid) || {name: '', phone: '', cccd: '', dob: '', hometown: '', plate: '', roomId: rid || '', moveIn: rid ? today() : '', moveOut: '', tamtru: 'no', tamtruDate: '', note: ''};
+  const d = $('#dlg2');
+  d.innerHTML = `<form method="dialog" id="pf2"><h2 style="margin-bottom:12px">${pid ? 'Sửa thông tin khách' : 'Thêm khách'}</h2>
+    <div class="f">
+      <div><label>Họ và tên *</label><input name="name" required value="${esc(p.name)}"></div>
+      <div><label>Số điện thoại</label><input name="phone" type="tel" value="${esc(p.phone)}"></div>
+      <div><label>Số CCCD / CMND</label><input name="cccd" inputmode="numeric" value="${esc(p.cccd)}"></div>
+      <div><label>Ngày sinh</label><input name="dob" type="date" value="${esc(p.dob)}"></div>
+      <div><label>Quê quán</label><input name="hometown" value="${esc(p.hometown)}"></div>
+      <div><label>Biển số xe</label><input name="plate" value="${esc(p.plate)}"></div>
+      <div><label>Phòng</label><select name="roomId"><option value="">— Chưa xếp phòng —</option>${roomOptions(p.roomId)}</select></div>
+      <div><label>Ngày vào ở</label><input name="moveIn" type="date" value="${esc(p.moveIn)}"></div>
+      <div><label>Ngày rời (trống = đang ở)</label><input name="moveOut" type="date" value="${esc(p.moveOut)}"></div>
+      <div><label>Tạm trú</label><select name="tamtru"><option value="no" ${p.tamtru !== 'yes' ? 'selected' : ''}>Chưa khai báo</option><option value="yes" ${p.tamtru === 'yes' ? 'selected' : ''}>Đã khai báo</option></select></div>
+      <div><label>Ngày khai báo tạm trú</label><input name="tamtruDate" type="date" value="${esc(p.tamtruDate)}"></div>
+      <div><label>Ghi chú</label><input name="note" value="${esc(p.note)}"></div>
+    </div>
+    <div class="row spread" style="margin-top:16px"><div>${pid ? '<button type="button" class="btn danger" id="pdel">Xóa khách</button>' : ''}</div>
+      <div class="row"><button type="button" class="btn" id="pcancel">Hủy</button><button class="btn primary">Lưu</button></div></div></form>`;
+  d.showModal();
+  $('#pcancel').onclick = () => d.close();
+  if (pid) $('#pdel').onclick = () => { if (confirm('Xóa hẳn khách ' + p.name + ' khỏi danh sách?')) { S.people = S.people.filter(x => x.id !== pid); d.close(); afterChange(); } };
+  $('#pf2').onsubmit = () => {
+    const f = new FormData($('#pf2')), o = pid ? personOf(pid) : {id: uid()}, g = k => String(f.get(k) || '').trim();
+    Object.assign(o, {name: g('name'), phone: g('phone'), cccd: g('cccd'), dob: g('dob'), hometown: g('hometown'), plate: g('plate'), roomId: g('roomId'), moveIn: g('moveIn'), moveOut: g('moveOut'), tamtru: g('tamtru'), tamtruDate: g('tamtruDate'), note: g('note')});
+    if (o.roomId && !o.moveIn) o.moveIn = today();
+    if (!pid) S.people.push(o);
+    afterChange();
+  };
+}
+function pickDialog(rid) {
+  const free = S.people.filter(p => !p.roomId || p.moveOut).sort((a, b) => nat(a.name, b.name)), d = $('#dlg2');
+  d.innerHTML = `<form method="dialog" id="kf"><h2 style="margin-bottom:12px">Chọn khách vào phòng</h2>
+    ${free.length ? `<label>Khách chưa có phòng / đã rời</label><select name="pid">${free.map(p => `<option value="${p.id}">${esc(p.name)}${p.phone ? ' · ' + esc(p.phone) : ''}</option>`).join('')}</select>` : '<div class="muted">Không có khách nào chưa xếp phòng. Hãy dùng "Thêm người".</div>'}
+    <div class="row spread" style="margin-top:16px"><button type="button" class="btn" id="kcancel">Hủy</button>${free.length ? '<button class="btn primary">Cho vào phòng</button>' : ''}</div></form>`;
+  d.showModal();
+  $('#kcancel').onclick = () => d.close();
+  $('#kf').onsubmit = () => { const p = personOf(new FormData($('#kf')).get('pid')); if (p) { p.roomId = rid; p.moveIn = today(); p.moveOut = ''; afterChange(); } };
+}
+function contractDialog(cid, rid) {
+  const c = S.contracts.find(x => x.id === cid) || {roomId: rid, tenantId: (peopleOf(rid)[0] || {}).id || '', start: today(), end: '', deposit: 0, note: ''};
+  const cand = peopleOf(c.roomId); if (c.tenantId && !cand.some(p => p.id === c.tenantId) && personOf(c.tenantId)) cand.push(personOf(c.tenantId));
+  const d = $('#dlg2');
+  d.innerHTML = `<form method="dialog" id="cf"><h2 style="margin-bottom:12px">${cid ? 'Sửa hợp đồng' : 'Thêm hợp đồng'}</h2>
+    <div class="f">
+      <div style="grid-column:1/-1"><label>Người đứng tên hợp đồng</label><select name="tenantId" required>${cand.length ? cand.map(p => `<option value="${p.id}" ${p.id === c.tenantId ? 'selected' : ''}>${esc(p.name)}</option>`).join('') : '<option value="">(Hãy thêm người vào phòng trước)</option>'}</select></div>
+      <div><label>Ngày bắt đầu</label><input name="start" type="date" required value="${esc(c.start)}"></div>
+      <div><label>Ngày hết hạn (trống = không thời hạn)</label><input name="end" type="date" value="${esc(c.end)}"></div>
+      <div><label>Tiền cọc</label><input name="deposit" type="number" inputmode="numeric" min="0" value="${c.deposit || 0}"></div>
+      <div><label>Ghi chú</label><input name="note" value="${esc(c.note)}"></div>
+    </div>
+    <div class="row spread" style="margin-top:16px"><button type="button" class="btn" id="ccancel">Hủy</button><button class="btn primary">Lưu</button></div></form>`;
+  d.showModal();
+  $('#ccancel').onclick = () => d.close();
+  $('#cf').onsubmit = () => {
+    const f = new FormData($('#cf')), o = cid ? S.contracts.find(x => x.id === cid) : {id: uid(), roomId: c.roomId, ended: ''};
+    Object.assign(o, {tenantId: f.get('tenantId'), start: f.get('start'), end: f.get('end'), deposit: num(f.get('deposit')) ?? 0, note: String(f.get('note') || '').trim()});
+    if (!cid) S.contracts.push(o);
+    afterChange();
+  };
+}
+
+/* ---------- Tab Khách ---------- */
+function viewPeople() {
+  const opts = [['all', 'Tất cả'], ['in', 'Đang ở'], ['out', 'Đã rời'], ['notam', 'Chưa tạm trú'], ['noroom', 'Chưa xếp phòng']];
+  $('#view').innerHTML = `<div class="row" style="margin-bottom:10px;flex-wrap:nowrap"><input id="q" type="search" placeholder="🔍 Tìm tên, SĐT, CCCD, quê quán, phòng…" value="${esc(ui.q)}"><select id="pf" style="width:auto">${opts.map(([k, l]) => `<option value="${k}" ${ui.pf === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+    <div class="row spread" style="margin-bottom:10px"><span class="muted" id="pcount"></span><button class="btn primary" data-act="addPerson">+ Thêm khách</button></div>
+    <div id="plist" class="cards"></div>`;
+  paintPeople();
+}
+function paintPeople() {
+  const q = norm(ui.q).trim();
+  const list = S.people.filter(p => {
+    const inRoom = p.roomId && !p.moveOut;
+    if (ui.pf === 'in' && !inRoom) return false;
+    if (ui.pf === 'out' && !p.moveOut) return false;
+    if (ui.pf === 'notam' && !(inRoom && p.tamtru !== 'yes')) return false;
+    if (ui.pf === 'noroom' && p.roomId) return false;
+    if (!q) return true;
+    const r = roomOf(p.roomId);
+    return norm([p.name, p.phone, p.cccd, p.hometown, p.plate, p.note, r ? 'phong ' + r.name : ''].join(' ')).includes(q);
+  }).sort((a, b) => nat(a.name, b.name));
+  $('#pcount').textContent = list.length + ' / ' + S.people.length + ' khách';
+  $('#plist').innerHTML = list.map(p => {
+    const r = roomOf(p.roomId), inRoom = p.roomId && !p.moveOut;
+    const where = !p.roomId ? 'Chưa xếp phòng' : p.moveOut ? `Đã rời ${r ? 'phòng ' + esc(r.name) : ''} (${fmtDate(p.moveOut)})` : `Tầng ${r ? r.floor : '?'} · Phòng ${r ? esc(r.name) : '?'}`;
+    const info = [['Quê quán', p.hometown], ['Ngày sinh', fmtDate(p.dob)], ['Biển số xe', p.plate], ['Ngày vào ở', fmtDate(p.moveIn)], ['Ghi chú', p.note]].filter(x => x[1]);
+    return `<div class="card"><div class="room-head"><div><h3>${esc(p.name)}</h3><div class="muted">${p.phone ? '📞 ' + esc(p.phone) : 'Chưa có SĐT'}${p.cccd ? ' · CCCD ' + esc(p.cccd) : ''}</div></div>
+      ${inRoom ? (p.tamtru === 'yes' ? '<span class="chip">Đã tạm trú</span>' : '<span class="chip warn">Chưa tạm trú</span>') : ''}</div>
+      <div class="lines" style="border:0;margin:0;padding:0"><div><span>Nơi ở</span><span>${where}</span></div>${info.map(([l, v]) => `<div><span>${l}</span><span>${esc(v)}</span></div>`).join('')}</div>
+      <div class="row" style="margin-top:10px"><button class="btn sm" data-act="editPerson" data-id="${p.id}">Sửa</button>${r ? `<button class="btn sm" data-act="viewRoom" data-room="${r.id}">Xem phòng</button>` : ''}</div></div>`;
+  }).join('') || '<div class="card empty" style="grid-column:1/-1">Không có khách nào.</div>';
+}
+
+/* ================= Tài khoản & đồng bộ đám mây (Firebase) ================= */
+let fb, auth, db, me = null, unsub = null, cloudReady = false, syncStatus = 'loading', syncTimer = null;
+const lastJson = {};
+const FB_BASE = 'https://www.gstatic.com/firebasejs/10.14.1/';
+
+function paintWho() {
+  const el = $('#sub'); if (!el) return;
+  if (!CLOUD) { el.innerHTML = '<span class="chip warn">Chế độ thử · chưa đồng bộ</span>'; return; }
+  if (!me) { el.textContent = ''; return; }
+  const st = {synced: '☁ Đã đồng bộ', saving: '⏳ Đang lưu…', offline: '⚠ Ngoại tuyến', loading: '⏳ Đang tải…'}[syncStatus] || '';
+  el.innerHTML = `<span class="muted">${st}</span> · <b>${esc(me.id)}</b> <button class="btn sm" data-act="logout">Thoát</button>`;
+}
+function setStatus(s) { syncStatus = s; paintWho(); }
+$('#sub').addEventListener('click', e => { if (e.target.closest('[data-act="logout"]')) doLogout(); });
+function gate(html) { document.body.classList.add('locked'); $('#gate').innerHTML = `<div class="gate"><div class="card">${html}</div></div>`; }
+function unlock() { document.body.classList.remove('locked'); $('#gate').innerHTML = ''; }
+function authError(x) {
+  const c = x && x.code || '';
+  if (/invalid-credential|wrong-password|user-not-found|invalid-login/.test(c)) return 'Sai ID hoặc mật khẩu.';
+  if (c === 'auth/email-already-in-use') return 'ID này đã được dùng.';
+  if (c === 'auth/weak-password') return 'Mật khẩu quá yếu (tối thiểu 6 ký tự).';
+  if (c === 'auth/too-many-requests') return 'Thử quá nhiều lần. Vui lòng đợi vài phút.';
+  if (c === 'auth/network-request-failed') return 'Không có mạng.';
+  if (c === 'auth/operation-not-allowed') return 'Chưa bật đăng nhập Email/Mật khẩu trên Firebase.';
+  return 'Có lỗi xảy ra (' + (c || x) + ').';
+}
+async function initCloud() {
+  const [app, au, fs] = await Promise.all([import(FB_BASE + 'firebase-app.js'), import(FB_BASE + 'firebase-auth.js'), import(FB_BASE + 'firebase-firestore.js')]);
+  fb = {...app, ...au, ...fs};
+  const a = fb.initializeApp(FIREBASE_CONFIG);
+  auth = fb.getAuth(a);
+  db = fb.initializeFirestore(a, {localCache: fb.persistentLocalCache({tabManager: fb.persistentMultipleTabManager()})});
+  fb.onAuthStateChanged(auth, onUser);
+}
+async function onUser(user) {
+  if (unsub) { unsub(); unsub = null; }
+  cloudReady = false; Object.keys(lastJson).forEach(k => delete lastJson[k]);
+  if (!user) { me = null; S = normalize(null); ['#dlg', '#dlg2'].forEach(s => { try { $(s).close(); } catch (e) {} }); paintWho(); showLogin(); return; }
+  const id = user.email.split('@')[0];
+  me = {uid: user.uid, id, admin: user.email === ADMIN_ID + EMAIL_DOMAIN};
+  if (!me.admin) {
+    let ok = false;
+    try { ok = (await fb.getDoc(fb.doc(db, 'users', user.uid))).exists(); } catch (e) {}
+    if (!ok) {
+      try { await fb.setDoc(fb.doc(db, 'pending', user.uid), {id, at: Date.now()}); } catch (e) {}
+      gate(`<h2 style="margin-bottom:6px">⏳ Chờ duyệt</h2><p class="muted">Tài khoản <b>${esc(id)}</b> đã được tạo và đang chờ quản trị viên duyệt. Khi được duyệt bạn bấm "Kiểm tra lại".</p>
+        <div class="row"><button class="btn primary" id="gRe">Kiểm tra lại</button><button class="btn" id="gOut">Đăng xuất</button></div>`);
+      $('#gRe').onclick = () => onUser(auth.currentUser); $('#gOut').onclick = doLogout;
+      return;
+    }
+  }
+  paintWho(); startData();
+}
+function showLogin(mode = 'login', msg = '') {
+  const reg = mode === 'register';
+  gate(`<h2 style="margin-bottom:4px">🏠 Quản lý nhà trọ</h2><p class="muted" style="margin:0 0 14px">${reg ? 'Tạo tài khoản mới. Sau khi đăng ký, quản trị viên cần duyệt thì bạn mới vào được.' : 'Đăng nhập để tiếp tục.'}</p>
+    <form id="lf"><label>ID đăng nhập</label><input name="id" required autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false">
+    <label style="margin-top:10px">Mật khẩu</label><input name="pw" type="password" required minlength="6" autocomplete="${reg ? 'new-password' : 'current-password'}">
+    ${reg ? '<label style="margin-top:10px">Nhập lại mật khẩu</label><input name="pw2" type="password" required minlength="6" autocomplete="new-password">' : ''}
+    <div id="lerr" class="bad" style="min-height:22px;margin:8px 0">${esc(msg)}</div>
+    <button class="btn primary" style="width:100%" id="lbtn">${reg ? 'Đăng ký' : 'Đăng nhập'}</button></form>
+    <p style="text-align:center;margin:14px 0 0"><a href="#" id="lsw" style="color:var(--brand)">${reg ? 'Đã có tài khoản? Đăng nhập' : 'Chưa có tài khoản? Đăng ký'}</a></p>`);
+  $('#lsw').onclick = e => { e.preventDefault(); showLogin(reg ? 'login' : 'register'); };
+  $('#lf').onsubmit = async e => {
+    e.preventDefault();
+    const f = new FormData(e.target), id = String(f.get('id')).trim().toLowerCase(), pw = String(f.get('pw')), err = t => { $('#lerr').textContent = t; };
+    if (!/^[a-z0-9._-]{3,20}$/.test(id)) return err('ID gồm 3–20 ký tự: chữ không dấu, số, . _ -');
+    if (reg && pw !== f.get('pw2')) return err('Mật khẩu nhập lại không khớp.');
+    $('#lbtn').disabled = true; err('');
+    try {
+      const email = id + EMAIL_DOMAIN;
+      if (reg) await fb.createUserWithEmailAndPassword(auth, email, pw); else await fb.signInWithEmailAndPassword(auth, email, pw);
+    } catch (x) { err(authError(x)); $('#lbtn').disabled = false; }
+  };
+}
+async function doLogout() { try { await fb.signOut(auth); } catch (e) {} }
+
+function splitState() {
+  const {bills, ...core} = S, docs = {core: JSON.stringify(core)}, by = {};
+  for (const [m, v] of Object.entries(bills)) { if (!Object.keys(v).length) continue; (by[m.slice(0, 4)] = by[m.slice(0, 4)] || {})[m] = v; }
+  for (const [y, months] of Object.entries(by)) docs['bills_' + y] = JSON.stringify(months);
+  return docs;
+}
+function pushDocs() {
+  if (!cloudReady || !me) return;
+  const docs = splitState();
+  for (const [name, json] of Object.entries(docs)) {
+    if (lastJson[name] === json) continue;
+    lastJson[name] = json;
+    fb.setDoc(fb.doc(db, 'data', name), {json, by: me.id, at: Date.now()}).catch(() => setStatus('offline'));
+  }
+  for (const name of Object.keys(lastJson)) if (!(name in docs)) { delete lastJson[name]; fb.deleteDoc(fb.doc(db, 'data', name)).catch(() => {}); }
+}
+function applySnapshot(snap) {
+  let core = null; const bills = {}, names = new Set();
+  snap.forEach(d => {
+    const j = d.data().json; names.add(d.id); lastJson[d.id] = j;
+    try { const o = JSON.parse(j); if (d.id === 'core') core = o; else if (d.id.startsWith('bills_')) Object.assign(bills, o); } catch (e) {}
+  });
+  Object.keys(lastJson).forEach(k => { if (!names.has(k)) delete lastJson[k]; });
+  S = normalize(core ? {...core, bills} : null);
+}
+function snapChanged(snap) {
+  if (snap.size !== Object.keys(lastJson).length) return true;
+  let ch = false; snap.forEach(d => { if (lastJson[d.id] !== d.data().json) ch = true; });
+  return ch;
+}
+const editing = () => { const a = document.activeElement; return $('#dlg').open || $('#dlg2').open || (a && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName) && $('#view').contains(a)); };
+function startData() {
+  setStatus('loading');
+  gate('<div class="empty">Đang tải dữ liệu…</div>');
+  unsub = fb.onSnapshot(fb.collection(db, 'data'), {includeMetadataChanges: true}, snap => {
+    const pend = snap.metadata.hasPendingWrites, cache = snap.metadata.fromCache;
+    if (!cloudReady) {
+      if (cache && snap.empty) { if (!navigator.onLine) gate('<h2>Không có mạng</h2><p class="muted">Cần kết nối mạng để tải dữ liệu lần đầu trên thiết bị này.</p>'); return; }
+      applySnapshot(snap); cloudReady = true; unlock();
+      if (snap.empty && !cache) offerMigration();
+      setStatus(pend ? 'saving' : cache ? 'offline' : 'synced'); render(); return;
+    }
+    if (!pend && snapChanged(snap)) { applySnapshot(snap); if (!editing()) render(); }
+    setStatus(pend ? 'saving' : (cache && !navigator.onLine) ? 'offline' : 'synced');
+  }, err => {
+    gate(`<h2>Không truy cập được dữ liệu</h2><p class="muted">${/permission/i.test(err.code || err.message) ? 'Tài khoản chưa được cấp quyền. Hãy nhờ quản trị viên duyệt.' : 'Lỗi kết nối: ' + esc(err.code || err.message)}</p><button class="btn" id="gOut">Đăng xuất</button>`);
+    $('#gOut').onclick = doLogout;
+  });
+}
+function offerMigration() {
+  let old = null; try { old = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
+  if (old && old.rooms && old.rooms.length && confirm('Tìm thấy dữ liệu cũ lưu trên thiết bị này. Tải lên đám mây để dùng chung trên mọi thiết bị?')) { S = normalize(old); save(); }
+}
+async function loadAccounts() {
+  const box = $('#accBox'); if (!box) return;
+  try {
+    const [pd, ud] = await Promise.all([fb.getDocs(fb.collection(db, 'pending')), fb.getDocs(fb.collection(db, 'users'))]);
+    const pend = pd.docs.map(x => ({uid: x.id, ...x.data()})), users = ud.docs.map(x => ({uid: x.id, ...x.data()}));
+    if (!$('#accBox')) return;
+    $('#accBox').innerHTML = `<h4 style="margin:0 0 6px">Chờ duyệt (${pend.length})</h4>
+      ${pend.map(u => `<div class="row spread person"><b>${esc(u.id)}</b><span class="row"><button class="btn sm primary" data-act="approve" data-uid="${u.uid}" data-name="${esc(u.id)}">Duyệt</button><button class="btn sm danger" data-act="reject" data-uid="${u.uid}">Từ chối</button></span></div>`).join('') || '<div class="muted">Không có yêu cầu nào.</div>'}
+      <h4 style="margin:14px 0 6px">Đã được cấp quyền (${users.length})</h4>
+      ${users.map(u => `<div class="row spread person"><b>${esc(u.id)}</b><button class="btn sm danger" data-act="revoke" data-uid="${u.uid}">Thu hồi</button></div>`).join('') || '<div class="muted">Chưa có nhân viên nào.</div>'}`;
+  } catch (e) { box.textContent = 'Không tải được danh sách tài khoản.'; }
+}
+async function accountAction(act, a) {
+  const uid = a.dataset.uid;
+  try {
+    if (act === 'approve') { await fb.setDoc(fb.doc(db, 'users', uid), {id: a.dataset.name, role: 'staff', at: Date.now()}); await fb.deleteDoc(fb.doc(db, 'pending', uid)); }
+    else if (act === 'reject') await fb.deleteDoc(fb.doc(db, 'pending', uid));
+    else if (act === 'revoke') { if (!confirm('Thu hồi quyền truy cập của tài khoản này?')) return; await fb.deleteDoc(fb.doc(db, 'users', uid)); }
+  } catch (e) { alert('Không thực hiện được: ' + (e.code || e)); }
+  loadAccounts();
+}
+function pwDialog() {
+  const d = $('#dlg2');
+  d.innerHTML = `<form method="dialog" id="pwf"><h2 style="margin-bottom:12px">Đổi mật khẩu</h2>
+    <label>Mật khẩu hiện tại</label><input name="old" type="password" required autocomplete="current-password">
+    <label style="margin-top:10px">Mật khẩu mới (tối thiểu 6 ký tự)</label><input name="nw" type="password" required minlength="6" autocomplete="new-password">
+    <label style="margin-top:10px">Nhập lại mật khẩu mới</label><input name="nw2" type="password" required minlength="6" autocomplete="new-password">
+    <div id="pwerr" class="bad" style="min-height:22px;margin:8px 0"></div>
+    <div class="row spread"><button type="button" class="btn" id="pwc">Hủy</button><button class="btn primary" id="pwok">Đổi mật khẩu</button></div></form>`;
+  d.showModal();
+  $('#pwc').onclick = () => d.close();
+  $('#pwf').onsubmit = async e => {
+    e.preventDefault(); const f = new FormData(e.target), err = t => { $('#pwerr').textContent = t; };
+    if (f.get('nw') !== f.get('nw2')) return err('Mật khẩu nhập lại không khớp.');
+    try {
+      const u = auth.currentUser;
+      await fb.reauthenticateWithCredential(u, fb.EmailAuthProvider.credential(u.email, f.get('old')));
+      await fb.updatePassword(u, f.get('nw')); d.close(); alert('Đã đổi mật khẩu.');
+    } catch (x) { err(authError(x)); }
+  };
+}
+
+/* ---------- Hạn chế xem/sửa mã nguồn (chỉ mang tính cản trở; bảo mật thật nằm ở đăng nhập + luật Firestore) ---------- */
+document.addEventListener('contextmenu', e => { if (!e.target.closest('input,textarea')) e.preventDefault(); });
+document.addEventListener('keydown', e => {
+  const k = String(e.key).toLowerCase(), m = e.ctrlKey || e.metaKey;
+  if (e.key === 'F12' || (m && (e.shiftKey || e.altKey) && ['i', 'j', 'c'].includes(k)) || (m && k === 'u')) e.preventDefault();
+});
+
+/* ---------- Khởi động ---------- */
+if (CLOUD) {
+  gate('<div class="empty">Đang kết nối…</div>');
+  initCloud().catch(() => gate('<h2>Không kết nối được</h2><p class="muted">Kiểm tra mạng rồi tải lại trang.</p>'));
+} else render();
 </script>
 </body>
 </html>
