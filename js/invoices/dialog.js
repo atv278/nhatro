@@ -58,7 +58,7 @@ function showInvoice(b, fromList) {
     <div class="row spread"><button class="btn" id="invClose">${fromList ? '‹ Quay lại danh sách' : 'Đóng'}</button>
       <div class="row"><button class="btn" id="invZalo">Zalo</button><button class="btn" id="invPrint">In</button><button class="btn primary" id="invShare">📷 Chia sẻ / Lưu ảnh</button></div></div>`;
   d.showModal();
-  invoiceCanvas(b).toBlob(blob => {
+  invoiceCanvas(b, bmOf(b)).toBlob(blob => {
     inv.blob = blob; inv.url = URL.createObjectURL(blob);
     const im = $('#invImg'); if (im) im.src = inv.url;
   }, 'image/png');
@@ -67,7 +67,7 @@ function showInvoice(b, fromList) {
   $('#invPrint').onclick = () => { if (!inv.url) return; $('#printArea').innerHTML = `<img src="${inv.url}" style="width:100%;max-width:700px;display:block;margin:0 auto">`; setTimeout(() => window.print(), 100); };
   $('#invShare').onclick = () => {
     if (!inv.blob) return;
-    const name = `hoadon-P${b.roomName}-${ui.month}.png`, file = new File([inv.blob], name, {type: 'image/png'});
+    const name = `hoadon-P${b.roomName}-${bmOf(b)}.png`, file = new File([inv.blob], name, {type: 'image/png'});
     if (navigator.canShare && navigator.canShare({files: [file]})) {
       navigator.share({files: [file], title: 'Hóa đơn phòng ' + b.roomName}).catch(() => {});
     } else {
@@ -82,7 +82,7 @@ function showInvoice(b, fromList) {
 $('#view').addEventListener('click', e => {
   const a = e.target.closest('[data-act]'); if (!a) return;
   const act = a.dataset.act, rid = a.dataset.room;
-  if (act === 'invoice') showInvoice(S.bills[ui.month][rid]);
+  if (act === 'invoice') { const bm = a.dataset.m || ui.month, b = (S.bills[bm] || {})[rid]; if (b) { billMonth.set(b, bm); showInvoice(b); } }
   else if (act === 'viewInv') { const m = curMonth(); ui.month = m; createBills(m); const b = (S.bills[m] || {})[rid]; if (b) showInvoice(b); else alert('Phòng này chưa có hóa đơn ' + monthLabel(m) + ' (phòng đang trống).'); }
   else if (act === 'bulkInv') { if (ui.tab === 'home') ui.month = curMonth(); bulkInvoiceDialog(); }
   else if (act === 'mkBills') { ui.month = curMonth(); bulkInvoiceDialog(); }

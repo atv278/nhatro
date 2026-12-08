@@ -21,7 +21,7 @@ function invCard(b, m = ui.month) {
       ${svcShown(b).map(x => row(`${esc(x.name)} (${fmtN(x.qty)} ${esc(x.unit)} × ${fmtN(x.price)})`, fmt(x.amount))).join('')}
       ${b.extra ? row('Chi phí phát sinh' + (b.extraNote ? ': ' + esc(b.extraNote) : ''), fmt(b.extra)) : ''}
     </div>
-    <button class="btn sm primary" style="margin-top:10px" data-act="capRoom" data-room="${b.roomId}" data-m="${m}">📷 Chụp ảnh hóa đơn</button>
+    <button class="btn sm primary" style="margin-top:10px" data-act="capRoom" data-room="${b.roomId}" data-m="${m}">📷 Chụp ảnh hóa đơn</button> <button class="btn sm" style="margin-top:10px" data-act="invoice" data-room="${b.roomId}" data-m="${m}">👁 Xem hóa đơn</button>
     ${b.paid ? '' : `<button class="btn sm" style="margin-top:10px" data-act="unlockBill" data-room="${b.roomId}" data-m="${m}">🔓 Mở chốt</button> `}
     ${b.paid ? `<button class="btn sm" style="margin-top:10px" data-act="unpayBill" data-room="${b.roomId}" data-m="${m}">↩ Hủy thu</button>` : `<button class="btn sm" style="margin-top:10px;background:#16a34a;color:#fff;border-color:#16a34a;font-weight:700" data-act="payBill" data-room="${b.roomId}" data-m="${m}">💵 Thu tiền</button>`}
   </div>`;
