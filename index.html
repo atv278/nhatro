@@ -295,7 +295,7 @@ function billCard(b) {
     <div class="row spread" style="margin-top:10px">
       <div class="row" style="gap:8px"><label class="paid"><input type="checkbox" data-f="paid" ${b.paid ? 'checked' : ''}> Đã thu</label>
         <input type="date" data-f="paidAt" value="${b.paidAt || ''}" style="width:auto" ${b.paid ? '' : 'hidden'} title="Ngày thu tiền"></div>
-      <button class="btn sm primary" data-act="invoice" data-room="${id}">🧾 Hóa đơn / chụp ảnh</button>
+      <button class="btn sm primary" data-act="invoice" data-room="${id}">👁 Xem hóa đơn</button>
     </div>
     <details><summary>Chỉnh giá / chi phí phát sinh / người thuê</summary>
       <div class="f" style="margin-top:8px">
@@ -387,6 +387,7 @@ $('#view').addEventListener('click', e => {
   else if (act === 'homeBack') goBack();
   else if (act === 'back') goBack();
   else if (act === 'floorDlg') floorDialog();
+  else if (act === 'viewInv') { const m = curMonth(); ui.month = m; createBills(m); const b = (S.bills[m] || {})[rid]; if (b) showInvoice(b); else alert('Phòng này chưa có hóa đơn ' + monthLabel(m) + ' (phòng đang trống).'); }
   else if (act === 'bulkInv') { if (ui.tab === 'home') ui.month = curMonth(); bulkInvoiceDialog(); }
   else if (act === 'hmPrev') { ui.hm = shiftMonth(ui.hm, -1); render(); }
   else if (act === 'hmNext') { ui.hm = shiftMonth(ui.hm, 1); render(); }
@@ -465,10 +466,11 @@ async function bulkInvoiceDialog() {
     ${bs.length ? `<button class="btn primary" id="biAll" style="width:100%">📷 Lưu ảnh tất cả ${bs.length} hóa đơn về máy</button>
     <p class="muted" style="font-size:12.5px;margin:6px 0 10px">iPhone: chọn "Lưu N hình ảnh" trong bảng chia sẻ. Máy tính: các ảnh tự tải về thư mục Tải xuống.</p>
     ${bs.map(b => `<div class="row spread person"><span><b>Tầng ${floorOf(b)} · P${esc(b.roomName)}</b> <span class="muted">${esc(b.tenant || '—')}${b.phone ? ' · ' + esc(b.phone) : ' · chưa có SĐT'}</span></span>
-      <span class="row"><button class="btn sm" data-bz="${b.roomId}">Zalo</button></span></div>`).join('')}
+      <span class="row"><button class="btn sm" data-bv="${b.roomId}">Xem</button><button class="btn sm" data-bz="${b.roomId}">Zalo</button></span></div>`).join('')}
     <p class="muted" style="font-size:12.5px;margin-top:8px">Nút Zalo mở khung chat Zalo theo số điện thoại người thuê và sao chép sẵn ảnh hóa đơn; bạn chỉ cần dán và gửi (Zalo không cho ứng dụng web tự gửi tin).</p>` : '<div class="muted">Tháng này chưa có hóa đơn. Hãy tạo hóa đơn trước.</div>'}`;
   d.showModal();
   $('#bic').onclick = () => d.close();
+  d.querySelectorAll('[data-bv]').forEach(x => { x.onclick = () => { d.close(); showInvoice(S.bills[m][x.dataset.bv]); }; });
   d.querySelectorAll('[data-bz]').forEach(x => { x.onclick = () => sendZalo(S.bills[m][x.dataset.bz]); });
   const all = $('#biAll'); if (!all) return;
   all.onclick = async () => {
@@ -528,7 +530,7 @@ function viewRooms() {
             ${(() => { const c = activeContract(r.id); if (!c) return '<div><span>Hợp đồng</span><span class="muted">Chưa có</span></div>'; const [t, cl] = contractState(c); return `<div><span>Hợp đồng</span><span class="${cl === 'bad' ? 'bad' : cl === 'warn' ? 'warn' : 'good'}">${t}</span></div>`; })()}
             <div><span>Tiền dịch vụ</span><span>${fmt(r.mgmt != null ? r.mgmt : S.settings.mgmt)}</span></div>
           </div>
-          <div class="row" style="margin-top:10px"><button class="btn sm primary" data-act="roomDetail" data-room="${r.id}">👥 Người ở & hợp đồng</button><button class="btn sm" data-act="editRoom" data-room="${r.id}">Sửa</button></div>
+          <div class="row" style="margin-top:10px"><button class="btn sm primary" data-act="roomDetail" data-room="${r.id}">👥 Người ở & hợp đồng</button><button class="btn sm" data-act="viewInv" data-room="${r.id}">👁 Xem hóa đơn</button><button class="btn sm" data-act="editRoom" data-room="${r.id}">Sửa</button></div>
         </div>`).join('')}</div>`;
     }).join('')}`;
 }
@@ -1080,7 +1082,7 @@ function viewHome() {
       ${tile('invoice', 'Lập phiếu thu', 'mkBills', '', missing)}
       ${tile('wallet', 'Thu tiền', 'goTab', 'data-tab="bills"', unpaid)}
       ${tile('gauge', 'Ghi chỉ số điện', 'readings', '', noRead)}
-      ${tile('receipt', 'Chụp ảnh hóa đơn', 'bulkInv')}
+      ${tile('receipt', 'Xem / chụp hóa đơn', 'bulkInv')}
     </div>
     <h3 class="sec">Menu quản lý nhanh</h3><p class="secsub">Một số lối tắt để truy cập nhanh</p>
     <div class="tg">
