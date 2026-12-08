@@ -225,6 +225,7 @@ function calc(b) {
   const total = (b.rent || 0) + elec + water + (b.mgmt || 0) + (b.extra || 0) + svc;
   return {kwh, elec, water, svc, total, bad: hasNew && b.new < (b.old || 0)};
 }
+const isLocked = b => !!(b && (b.locked || b.paid));
 function monthBills(m) { return Object.values(S.bills[m] || {}).sort((a, b) => (floorOf(a) - floorOf(b)) || nat(a.roomName, b.roomName)); }
 function carryReading(month, b) { // số mới của tháng này thành số cũ của tháng kế tiếp (nếu đã lập phiếu), tháng trước giữ nguyên
   if (b.new == null) return;
@@ -339,8 +340,8 @@ function billCard(b) {
       <div><div class="total" data-out="total"></div><div class="muted" style="text-align:right;font-size:12px" data-out="state"></div></div>
     </div>
     <div class="f">
-      <div><label>Số điện cũ</label><input type="number" inputmode="decimal" min="0" data-f="old" value="${b.old ?? ''}"></div>
-      <div><label>Số điện mới</label><input type="number" inputmode="decimal" min="0" data-f="new" value="${b.new ?? ''}" placeholder="chốt số"></div>
+      <div><label>Số điện cũ</label><input type="number" inputmode="decimal" min="0" data-f="old" value="${b.old ?? ''}" ${isLocked(b) ? 'disabled' : ''}></div>
+      <div><label>Số điện mới</label><input type="number" inputmode="decimal" min="0" data-f="new" value="${b.new ?? ''}" placeholder="nhập số mới" ${isLocked(b) ? 'disabled' : ''}></div>
       <div><label>Số người</label><input type="number" inputmode="numeric" min="0" data-f="people" value="${b.people ?? 0}"></div>
     </div>
     ${(() => { const pv = prevBillOf(id, ui.month); return pv ? `<div class="muted" style="font-size:12.5px;margin:4px 0 0">Tháng trước (${monthLabel(pv.m)}): số cũ ${fmtN(pv.b.old)} → số mới ${pv.b.new == null ? '—' : fmtN(pv.b.new)}</div>` : ''; })()}
@@ -355,7 +356,7 @@ function billCard(b) {
     <div class="row spread" style="margin-top:10px">
       <div class="row" style="gap:8px"><label class="paid"><input type="checkbox" data-f="paid" ${b.paid ? 'checked' : ''}> Đã thu</label>
         <input type="date" data-f="paidAt" value="${b.paidAt || ''}" style="width:auto" ${b.paid ? '' : 'hidden'} title="Ngày thu tiền"></div>
-      <button class="btn sm primary" data-act="invoice" data-room="${id}">👁 Xem hóa đơn</button>
+      ${isLocked(b) ? `<div class="row" style="gap:6px"><button class="btn sm" data-act="unlockBill" data-room="${id}">🔓 Mở chốt</button><button class="btn sm primary" data-act="invoice" data-room="${id}">👁 Xem hóa đơn</button></div>` : `<button class="btn sm primary" data-act="lockBill" data-room="${id}">🔒 Chốt số</button>`}
     </div>
     <details><summary>Chỉnh giá / chi phí phát sinh / người thuê</summary>
       <div class="f" style="margin-top:8px">
@@ -431,6 +432,15 @@ $('#view').addEventListener('click', e => {
   else if (act === 'create') { createBills(ui.month); viewBills(); }
   else if (act === 'goRooms') { ui.tab = 'rooms'; render(); }
   else if (act === 'delBill') { if (confirm('Xóa hóa đơn phòng này của ' + monthLabel(ui.month) + '?')) { delete S.bills[ui.month][rid]; save(); viewBills(); } }
+  else if (act === 'lockBill' || act === 'unlockBill') {
+    const b = S.bills[ui.month][rid], card = a.closest('.card[data-room]');
+    if (act === 'lockBill') {
+      if (b.new == null) { alert('Hãy nhập số điện mới trước khi chốt số.'); return; }
+      if (calc(b).bad) { alert('Số điện mới đang nhỏ hơn số cũ. Hãy kiểm tra lại trước khi chốt.'); return; }
+      b.locked = true; b.lockedAt = today(); carryReading(ui.month, b);
+    } else { if (b.paid && !confirm('Phòng này đã thu tiền. Vẫn mở chốt để sửa?')) return; b.locked = false; }
+    save(); card.outerHTML = billCard(b); updateSummary();
+  }
   else if (act === 'invoice') showInvoice(S.bills[ui.month][rid]);
   else if (act === 'addFloor') { S.floors.push(Math.max(0, ...S.floors) + 1); save(); viewRooms(); }
   else if (act === 'delFloor') { S.floors = S.floors.filter(f => f !== Number(a.dataset.floor)); save(); viewRooms(); }
@@ -545,19 +555,19 @@ async function bulkInvoiceDialog() {
   const d = $('#dlg2'); let opened = false;
   const paint = () => {
     const m = ui.month, bs = monthBills(m), rooms = [...S.rooms].filter(r => isOcc(r) || (S.bills[m] || {})[r.id]).sort((a, b) => (a.floor - b.floor) || nat(a.name, b.name));
-    const missing = rooms.filter(r => isOcc(r) && !(S.bills[m] || {})[r.id]).length;
+    const missing = rooms.filter(r => isOcc(r) && !(S.bills[m] || {})[r.id]).length, lbs = bs.filter(isLocked);
     d.innerHTML = `<div class="row spread" style="margin-bottom:8px"><h2>Lập phiếu thu</h2><button class="btn sm" id="bic">Đóng</button></div>
       <div class="monthbar" style="margin-bottom:8px"><button type="button" class="btn" id="bm1">‹</button><input type="month" id="bmi" value="${m}"><button type="button" class="btn" id="bm2">›</button></div>
       <div class="muted" style="margin-bottom:8px">${rooms.length} phòng có khách · ${bs.length} phiếu đã lập · ${missing} phòng chưa lập</div>
       ${missing ? `<button class="btn primary" id="biMk" style="width:100%;margin-bottom:8px">➕ Lập phiếu cho tất cả ${missing} phòng chưa có</button>` : ''}
-      ${bs.length ? `<button class="btn" id="biAll" style="width:100%">📦 Chụp & lưu tất cả ${bs.length} phiếu (1 file ZIP)</button>
+      ${lbs.length ? `<button class="btn" id="biAll" style="width:100%">📦 Chụp & lưu tất cả ${lbs.length} phiếu đã chốt (1 file ZIP)</button>
       <button class="btn" id="biShare" style="width:100%;margin-top:8px">📷 Chụp & chia sẻ tất cả (iPhone: Lưu vào Ảnh)</button>` : ''}
       <div style="margin-top:10px">${rooms.map(r => { const ex = (S.bills[m] || {})[r.id], b = ex || makeBill(r, m), c = calc(b);
         const det = [['Tiền phòng', fmt(b.rent)], ['Tiền điện', `${fmt(b.elecPrice)}/kWh · số cũ ${fmtN(b.old)}${b.new != null ? ' → mới ' + fmtN(b.new) : ' (chưa chốt số mới)'}`], ['Tiền nước', `${b.people} người × ${fmt(b.waterPrice)} = ${fmt(c.water)}`], ['Dịch vụ', fmt(b.mgmt)]]
           .concat((b.svc || []).map(x => [x.name, `${fmtN(x.qty)} ${x.unit} × ${fmt(x.price)} = ${fmt(x.amount)}`])).concat(b.extra ? [['Chi phí khác' + (b.extraNote ? ' (' + b.extraNote + ')' : ''), fmt(b.extra)]] : []);
         const who = roomTenant(r);
         return `<div class="person"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><span><b>${floorLbl(r.floor)} · P${esc(r.name)}</b> ${ex ? '<span class="chip">Đã lập phiếu</span>' : '<span class="chip warn">Chưa lập</span>'}<br><span class="muted" style="font-size:13px">${esc(who.name || '—')}${who.phone ? ' · ' + esc(who.phone) : ''}</span></span>
-        <span class="row" style="gap:6px">${ex ? `<button class="btn sm" data-bv="${r.id}">Xem</button><button class="btn sm primary" data-bp="${r.id}">📷 Chụp ảnh</button><button class="btn sm" data-bz="${r.id}">Zalo</button>` : `<button class="btn sm primary" data-bn="${r.id}">Lập phiếu</button>`}</span></div>
+        <span class="row" style="gap:6px">${ex && !isLocked(ex) ? '<span class="muted" style="font-size:12.5px">Chưa chốt số</span>' : ex ? `<button class="btn sm" data-bv="${r.id}">Xem</button><button class="btn sm primary" data-bp="${r.id}">📷 Chụp ảnh</button><button class="btn sm" data-bz="${r.id}">Zalo</button>` : `<button class="btn sm primary" data-bn="${r.id}">Lập phiếu</button>`}</span></div>
         <div style="margin-top:6px;font-size:13px;color:var(--muted)">${det.map(([l, v]) => `<div style="display:flex;justify-content:space-between;gap:10px"><span style="white-space:nowrap">${esc(l)}</span><span style="text-align:right">${v}</span></div>`).join('')}<div style="display:flex;justify-content:space-between;gap:10px;color:var(--ink);font-weight:600"><span>Tạm tính${b.new == null ? ' (chưa gồm tiền điện)' : ''}</span><span>${fmt(c.total)}</span></div></div></div>`; }).join('') || '<div class="muted">Chưa có phòng nào có khách ở.</div>'}</div>
       <p class="muted" style="font-size:12.5px;margin-top:8px">Khi lập phiếu, số điện cũ lấy từ số mới của tháng trước; số của các tháng trước được giữ nguyên. "📷 Chụp ảnh" lưu ảnh hóa đơn của một phòng; Zalo mở chat theo số điện thoại và sao chép sẵn ảnh để bạn dán và gửi.</p>`;
     if (!opened) { opened = true; d.showModal(); }
@@ -575,7 +585,7 @@ async function bulkInvoiceDialog() {
       saveBlob(blob, f.name);
     }; });
     const all = $('#biAll'); if (!all) return;
-    const mk = async btn => { const t = btn.textContent; btn.disabled = true; btn.textContent = 'Đang tạo ảnh…'; const out = []; for (const b of bs) { const blob = await billBlob(b); out.push({b, blob}); } return {out, done: () => { btn.disabled = false; btn.textContent = t; }}; };
+    const mk = async btn => { const t = btn.textContent; btn.disabled = true; btn.textContent = 'Đang tạo ảnh…'; const out = []; for (const b of lbs) { const blob = await billBlob(b); out.push({b, blob}); } return {out, done: () => { btn.disabled = false; btn.textContent = t; }}; };
     all.onclick = async () => {
       const {out, done} = await mk(all);
       const files = [];
@@ -592,6 +602,7 @@ async function bulkInvoiceDialog() {
   paint();
 }
 function showInvoice(b, fromList) {
+  if (!isLocked(b)) { alert('Phòng ' + b.roomName + ' chưa chốt số. Vào tab Hóa đơn, nhập số điện mới rồi bấm "Chốt số" thì mới xem được hóa đơn.'); return; }
   const d = $('#dlg'); inv = {blob: null, url: null, b};
   d.innerHTML = `<h2 style="margin-bottom:10px">Hóa đơn phòng ${esc(b.roomName)}</h2>
     <img id="invImg" alt="Hóa đơn" style="width:100%;border:1px solid var(--line);border-radius:10px;background:#fff">
