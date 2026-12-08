@@ -313,17 +313,18 @@ function render() {
 /* ---------- Bills ---------- */
 function viewBills() {
   const m = ui.month;
-  const missing = S.rooms.filter(r => r.active && !(S.bills[m] || {})[r.id]).length;
+  const missing = S.rooms.filter(r => isOcc(r) && !(S.bills[m] || {})[r.id]).length;
   $('#view').innerHTML = `
     <div class="monthbar">
       <button class="btn" data-act="prev">‹</button>
       <input type="month" id="monthIn" value="${m}">
       <button class="btn" data-act="next">›</button>
     </div>
+    ${missing ? `<button class="btn primary" data-act="create" style="width:100%;margin-bottom:10px">🧾 Lập tất cả hóa đơn (${missing} phòng)</button>` : ''}
     ${monthBills(m).length ? `<button class="btn" data-act="bulkInv" style="width:100%;margin-bottom:10px">📷 Chụp ảnh tất cả hóa đơn &amp; gửi Zalo</button>` : ''}
     ${S.rooms.length === 0 ? `<div class="card empty">Chưa có phòng nào.<br><br><button class="btn primary" data-act="goRooms">Thêm phòng</button></div>` : `
     <div id="sum"></div>
-    ${missing ? `<div class="card row spread"><span>${missing} phòng chưa có hóa đơn ${monthLabel(m)}</span><button class="btn primary" data-act="create">Tạo hóa đơn</button></div>` : ''}
+    ${missing ? `<div class="card muted">${missing} phòng chưa có hóa đơn ${monthLabel(m)} (kể cả phòng quá hạn hợp đồng chưa thanh lý).</div>` : ''}
     <div id="cards">${floorGroups(monthBills(m))}</div>
     ${!monthBills(m).length && !missing ? `<div class="card empty">Chưa có hóa đơn.</div>` : ''}`}
   `;
@@ -1286,7 +1287,7 @@ function viewHome() {
   const act = S.rooms.filter(r => r.active), rented = act.length, residents = S.people.filter(p => p.roomId && !p.moveOut).length;
   const noContract = act.filter(r => !activeContract(r.id)).length;
   const expiring = S.rooms.filter(r => { const c = activeContract(r.id); return c && ['warn', 'bad'].includes(contractState(c)[1]); }).length;
-  const missing = act.filter(r => !(S.bills[m] || {})[r.id]).length, unpaid = bs.filter(b => !b.paid).length, noRead = bs.filter(b => b.new == null).length;
+  const missing = S.rooms.filter(r => isOcc(r) && !(S.bills[m] || {})[r.id]).length, unpaid = bs.filter(b => !b.paid).length, noRead = bs.filter(b => b.new == null).length;
   let paid = 0; bs.forEach(b => { if (b.paid) paid += calc(b).total; });
   const h = new Date().getHours(), greet = h < 11 ? 'Chào buổi sáng' : h < 18 ? 'Chào buổi chiều' : 'Chào buổi tối';
   const dstr = new Date().toLocaleDateString('vi-VN', {weekday: 'long', day: 'numeric', month: 'numeric', year: 'numeric'});
@@ -1297,7 +1298,6 @@ function viewHome() {
       ${tile('userplus', 'Thêm khách', 'addPerson')}
       ${tile('building', 'Thêm tầng / phòng', 'floorDlg')}
       ${tile('docx', 'Thanh lý hợp đồng', 'liquidate', '', expiring)}
-      ${tile('invoice', 'Lập phiếu thu', 'mkBills', '', missing)}
       ${tile('wallet', 'Hóa đơn: nhập số điện, thu tiền', 'goTab', 'data-tab="bills"', unpaid)}
     </div>
     <h3 class="sec">Menu quản lý nhanh</h3><p class="secsub">Một số lối tắt để truy cập nhanh</p>
