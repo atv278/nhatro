@@ -77,6 +77,7 @@ dialog{border:1px solid var(--line);border-radius:16px;background:var(--card);co
 dialog::backdrop{background:rgba(0,0,0,.45)}
 header{background:var(--card)}
 .iconbtn{position:relative;border:0;background:none;color:var(--ink);width:40px;height:40px;border-radius:50%;display:grid;place-items:center;cursor:pointer;padding:0;font:inherit}
+.iconbtn[hidden]{display:none}
 .iconbtn svg{width:23px;height:23px}
 .iconbtn .badge{position:absolute;top:2px;right:0;background:#f97316;color:#fff;font:700 10px/1 sans-serif;font-style:normal;min-width:16px;height:16px;border-radius:99px;display:grid;place-items:center;padding:0 4px}
 .avatar{border:1.5px solid var(--line);font-weight:700;color:var(--brand);width:36px;height:36px;margin-left:4px}
@@ -121,7 +122,7 @@ header .btn.sm{padding:3px 9px}
 </style>
 </head>
 <body>
-<header><div class="row spread" style="flex-wrap:nowrap"><div class="row" style="gap:6px;flex-wrap:nowrap;min-width:0"><button class="iconbtn" id="hmenu" data-act="menuBtn" aria-label="Menu"></button><h1 id="title" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Trang chủ</h1></div><div id="sub" class="row" style="gap:2px;flex-wrap:nowrap"></div></div></header>
+<header><div class="row spread" style="flex-wrap:nowrap"><div class="row" style="gap:6px;flex-wrap:nowrap;min-width:0"><button class="iconbtn" id="backBtn" data-act="back" aria-label="Quay lại" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><button class="iconbtn" id="hmenu" data-act="menuBtn" aria-label="Menu"></button><h1 id="title" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Trang chủ</h1></div><div id="sub" class="row" style="gap:2px;flex-wrap:nowrap"></div></div></header>
 <main id="view"></main>
 <nav id="nav"></nav>
 <div id="gate"></div>
@@ -236,7 +237,12 @@ function renderNav() {
   $('#nav').innerHTML = TABS.map(([k, ic, l]) => `<button class="${ui.tab === k || (k === 'menu' && ['revenue', 'settings'].includes(ui.tab)) ? 'on' : ''}" data-tab="${k}"><span class="ic">${ic}</span>${l}</button>`).join('');
 }
 $('#nav').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) { ui.tab = b.dataset.tab; ui.group = ''; render(); window.scrollTo(0, 0); } });
+let navLast = null, navHist = [], navBack = false;
+function goBack() { const p = navHist.pop() || {tab: 'home', group: ''}; ui.tab = p.tab; ui.group = p.group; navBack = true; render(); window.scrollTo(0, 0); }
 function render() {
+  if (navLast && !navBack && (navLast.tab !== ui.tab || navLast.group !== ui.group)) { navHist.push(navLast); if (navHist.length > 30) navHist.shift(); }
+  navBack = false; navLast = {tab: ui.tab, group: ui.group};
+  const bb = $('#backBtn'); if (bb) bb.hidden = ui.tab === 'home' && !ui.group;
   renderNav();
   $('#title').textContent = ui.tab === 'home' ? (S.house || 'Nhà trọ') : (TABS.find(x => x[0] === ui.tab) || [0, 0, {revenue: 'Doanh thu', settings: 'Cài đặt'}[ui.tab]])[2];
   paintWho();
@@ -254,6 +260,7 @@ function viewBills() {
       <input type="month" id="monthIn" value="${m}">
       <button class="btn" data-act="next">›</button>
     </div>
+    ${monthBills(m).length ? `<button class="btn" data-act="bulkInv" style="width:100%;margin-bottom:10px">📷 Chụp ảnh tất cả hóa đơn &amp; gửi Zalo</button>` : ''}
     ${S.rooms.length === 0 ? `<div class="card empty">Chưa có phòng nào.<br><br><button class="btn primary" data-act="goRooms">Thêm phòng</button></div>` : `
     <div id="sum"></div>
     ${missing ? `<div class="card row spread"><span>${missing} phòng chưa có hóa đơn ${monthLabel(m)}</span><button class="btn primary" data-act="create">Tạo hóa đơn</button></div>` : ''}
@@ -377,7 +384,10 @@ $('#view').addEventListener('click', e => {
   else if (act === 'ht') { ui.ht = a.dataset.v; render(); }
   else if (act === 'goTab') { ui.tab = a.dataset.tab; ui.group = ''; render(); window.scrollTo(0, 0); }
   else if (act === 'openGroup') { ui.group = a.dataset.g; render(); window.scrollTo(0, 0); }
-  else if (act === 'homeBack') { ui.group = ''; render(); }
+  else if (act === 'homeBack') goBack();
+  else if (act === 'back') goBack();
+  else if (act === 'floorDlg') floorDialog();
+  else if (act === 'bulkInv') { if (ui.tab === 'home') ui.month = curMonth(); bulkInvoiceDialog(); }
   else if (act === 'hmPrev') { ui.hm = shiftMonth(ui.hm, -1); render(); }
   else if (act === 'hmNext') { ui.hm = shiftMonth(ui.hm, 1); render(); }
   else if (act === 'newContract') pickRoomDialog('contract');
@@ -397,7 +407,8 @@ $('#view').addEventListener('click', e => {
 });
 /* ---------- Invoice (image) ---------- */
 let inv = {blob: null, url: null, b: null};
-function invoiceCanvas(b) {
+function invoiceCanvas(b, month) {
+  month = month || ui.month;
   const c = calc(b), W = 760, P = 36, house = S.house || 'Nhà trọ';
   const rows = [['Tiền phòng', '', fmt(b.rent)],
     ['Tiền điện', b.new == null ? 'Chưa chốt số điện' : `Số cũ ${fmtN(b.old)} → Số mới ${fmtN(b.new)} = ${fmtN(c.kwh)} kWh × ${fmtN(b.elecPrice)} đ/kWh`, fmt(c.elec)],
@@ -412,7 +423,7 @@ function invoiceCanvas(b) {
   g.fillStyle = '#4f46e5'; g.fillRect(0, 0, W, 104);
   g.fillStyle = '#fff'; g.textAlign = 'center';
   g.font = `700 28px ${F}`; g.fillText(house.toUpperCase(), W / 2, 46, W - 2 * P);
-  g.font = `500 18px ${F}`; g.fillText('HÓA ĐƠN TIỀN PHÒNG — ' + monthLabel(ui.month).toUpperCase(), W / 2, 78);
+  g.font = `500 18px ${F}`; g.fillText('HÓA ĐƠN TIỀN PHÒNG — ' + monthLabel(month).toUpperCase(), W / 2, 78);
   g.textAlign = 'left'; g.fillStyle = '#1b1f3b';
   let y = 148;
   const info = [['Phòng', `Phòng ${b.roomName} (Tầng ${floorOf(b)})`], ['Người thuê', b.tenant || '—'], ['Số điện thoại', b.phone || '—']];
@@ -433,19 +444,56 @@ function invoiceCanvas(b) {
   g.textAlign = 'right'; g.fillStyle = '#9aa0c3'; g.font = `400 14px ${F}`; g.fillText('Cảm ơn quý khách', W - P, y);
   return cv;
 }
+const billBlob = b => new Promise(r => invoiceCanvas(b, ui.month).toBlob(r, 'image/png'));
+const billFile = (b, blob) => new File([blob], `hoadon-P${b.roomName}-${ui.month}.png`, {type: 'image/png'});
+function saveBlob(blob, name) { const u = URL.createObjectURL(blob), a = document.createElement('a'); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); }
+function sendZalo(b) {
+  const ph = String(b.phone || '').replace(/[^\d+]/g, '');
+  if (ph.length < 9) { alert('Phòng ' + b.roomName + ' chưa có số điện thoại người thuê. Hãy nhập số điện thoại vào hóa đơn hoặc hồ sơ khách.'); return; }
+  const num84 = ph.startsWith('+') ? ph.slice(1) : ph.startsWith('84') ? ph : '84' + ph.replace(/^0/, '');
+  const p = billBlob(b); let copied = false;
+  try { navigator.clipboard.write([new ClipboardItem({'image/png': p})]).then(() => { copied = true; }).catch(() => {}); } catch (e) {}
+  window.open('https://zalo.me/' + num84, '_blank');
+  p.then(blob => setTimeout(() => {
+    if (copied) alert('Đã sao chép ảnh hóa đơn phòng ' + b.roomName + '. Trong Zalo: chạm giữ ô chat → Dán → Gửi.');
+    else { saveBlob(blob, billFile(b, blob).name); alert('Đã lưu ảnh hóa đơn về máy. Trong Zalo: bấm biểu tượng ảnh/đính kèm để chọn ảnh vừa lưu rồi gửi.'); }
+  }, 600));
+}
+async function bulkInvoiceDialog() {
+  const m = ui.month, bs = monthBills(m), d = $('#dlg2');
+  d.innerHTML = `<div class="row spread" style="margin-bottom:8px"><h2>Ảnh hóa đơn ${monthLabel(m)}</h2><button class="btn sm" id="bic">Đóng</button></div>
+    ${bs.length ? `<button class="btn primary" id="biAll" style="width:100%">📷 Lưu ảnh tất cả ${bs.length} hóa đơn về máy</button>
+    <p class="muted" style="font-size:12.5px;margin:6px 0 10px">iPhone: chọn "Lưu N hình ảnh" trong bảng chia sẻ. Máy tính: các ảnh tự tải về thư mục Tải xuống.</p>
+    ${bs.map(b => `<div class="row spread person"><span><b>Tầng ${floorOf(b)} · P${esc(b.roomName)}</b> <span class="muted">${esc(b.tenant || '—')}${b.phone ? ' · ' + esc(b.phone) : ' · chưa có SĐT'}</span></span>
+      <span class="row"><button class="btn sm" data-bz="${b.roomId}">Zalo</button></span></div>`).join('')}
+    <p class="muted" style="font-size:12.5px;margin-top:8px">Nút Zalo mở khung chat Zalo theo số điện thoại người thuê và sao chép sẵn ảnh hóa đơn; bạn chỉ cần dán và gửi (Zalo không cho ứng dụng web tự gửi tin).</p>` : '<div class="muted">Tháng này chưa có hóa đơn. Hãy tạo hóa đơn trước.</div>'}`;
+  d.showModal();
+  $('#bic').onclick = () => d.close();
+  d.querySelectorAll('[data-bz]').forEach(x => { x.onclick = () => sendZalo(S.bills[m][x.dataset.bz]); });
+  const all = $('#biAll'); if (!all) return;
+  all.onclick = async () => {
+    all.disabled = true; all.textContent = 'Đang tạo ảnh…';
+    const files = [];
+    for (const b of bs) { const blob = await billBlob(b); files.push(billFile(b, blob)); }
+    try { if (navigator.canShare && navigator.canShare({files})) { await navigator.share({files, title: 'Hóa đơn ' + monthLabel(m)}); all.disabled = false; all.textContent = '📷 Lưu ảnh tất cả ' + bs.length + ' hóa đơn về máy'; return; } } catch (e) { if (e && e.name === 'AbortError') { all.disabled = false; all.textContent = '📷 Lưu ảnh tất cả ' + bs.length + ' hóa đơn về máy'; return; } }
+    for (const f of files) { saveBlob(f, f.name); await new Promise(r => setTimeout(r, 400)); }
+    all.disabled = false; all.textContent = '✓ Đã lưu ' + files.length + ' ảnh';
+  };
+}
 function showInvoice(b) {
   const d = $('#dlg'); inv = {blob: null, url: null, b};
   d.innerHTML = `<h2 style="margin-bottom:10px">Hóa đơn phòng ${esc(b.roomName)}</h2>
     <img id="invImg" alt="Hóa đơn" style="width:100%;border:1px solid var(--line);border-radius:10px;background:#fff">
     <p class="muted" style="font-size:12.5px;margin:6px 0">Trên iPhone: bấm "Chia sẻ / Lưu ảnh" rồi chọn "Lưu hình ảnh" hoặc gửi qua Zalo, Messenger…</p>
     <div class="row spread"><button class="btn" id="invClose">Đóng</button>
-      <div class="row"><button class="btn" id="invPrint">In</button><button class="btn primary" id="invShare">📷 Chia sẻ / Lưu ảnh</button></div></div>`;
+      <div class="row"><button class="btn" id="invZalo">Zalo</button><button class="btn" id="invPrint">In</button><button class="btn primary" id="invShare">📷 Chia sẻ / Lưu ảnh</button></div></div>`;
   d.showModal();
   invoiceCanvas(b).toBlob(blob => {
     inv.blob = blob; inv.url = URL.createObjectURL(blob);
     const im = $('#invImg'); if (im) im.src = inv.url;
   }, 'image/png');
   $('#invClose').onclick = () => d.close();
+  $('#invZalo').onclick = () => sendZalo(b);
   $('#invPrint').onclick = () => { if (!inv.url) return; $('#printArea').innerHTML = `<img src="${inv.url}" style="width:100%;max-width:700px;display:block;margin:0 auto">`; setTimeout(() => window.print(), 100); };
   $('#invShare').onclick = () => {
     if (!inv.blob) return;
@@ -463,7 +511,7 @@ function viewRooms() {
   const rented = S.rooms.filter(r => r.active).length;
   const floors = [...S.floors].sort((a, b) => a - b);
   $('#view').innerHTML = `
-    <div class="row spread" style="margin-bottom:12px"><span class="muted">${floors.length} tầng · ${S.rooms.length} phòng · ${rented} đang thuê</span><button class="btn" data-act="addFloor">+ Thêm tầng</button></div>
+    <div class="row spread" style="margin-bottom:12px"><span class="muted">${floors.length} tầng · ${S.rooms.length} phòng · ${rented} đang thuê</span><button class="btn primary" data-act="floorDlg">+ Thêm tầng / phòng</button></div>
     ${S.rooms.length === 0 ? `<div class="card empty">Thêm phòng vào từng tầng bên dưới, hoặc<br><br><button class="btn" data-act="sample">Thêm dữ liệu mẫu</button></div>` : ''}
     ${floors.map(f => {
       const rooms = S.rooms.filter(r => r.floor === f).sort((a, b) => nat(a.name, b.name));
@@ -514,6 +562,27 @@ function roomDialog(id, floor) {
       startReading: num(f.get('startReading')) ?? 0, active: f.get('active') === '1'});
     if (!id) S.rooms.push(o);
     save(); viewRooms();
+  };
+}
+
+function floorDialog() {
+  const d = $('#dlg2'), fl = [...S.floors].sort((a, b) => a - b), next = (fl[fl.length - 1] || 0) + 1;
+  d.innerHTML = `<form method="dialog" id="ff"><h2 style="margin-bottom:10px">Thêm tầng / phòng</h2>
+    <label>Tầng</label><select name="floor">${fl.map(f => `<option value="${f}">Tầng ${f} (đã có ${S.rooms.filter(r => r.floor === f).length} phòng)</option>`).join('')}<option value="new" selected>+ Tầng mới (tầng ${next})</option></select>
+    <div class="f" style="margin-top:10px"><div><label>Số phòng muốn thêm</label><input name="n" type="number" inputmode="numeric" min="0" max="50" value="4"></div>
+    <div><label>Giá phòng / tháng</label><input name="rent" type="number" inputmode="numeric" min="0" value="${S.rooms.length ? S.rooms[S.rooms.length - 1].rent : 0}"></div></div>
+    <p class="muted" style="font-size:13px">Tên phòng tự đặt theo tầng, ví dụ tầng 2: 201, 202, 203… Có thể sửa từng phòng sau.</p>
+    <div class="row spread" style="margin-top:14px"><button type="button" class="btn" id="ffc">Hủy</button><button class="btn primary">Thêm</button></div></form>`;
+  d.showModal(); $('#ffc').onclick = () => d.close();
+  $('#ff').onsubmit = () => {
+    const f = new FormData($('#ff')), fv = f.get('floor'), fl2 = fv === 'new' ? next : Number(fv), n = Math.max(0, Math.min(50, Number(f.get('n')) || 0)), rent = num(f.get('rent')) ?? 0;
+    if (!S.floors.includes(fl2)) S.floors.push(fl2);
+    let k = S.rooms.filter(r => r.floor === fl2).length;
+    for (let i = 0; i < n; i++) {
+      let name; do { k++; name = String(fl2 * 100 + k); } while (S.rooms.some(r => r.name === name));
+      S.rooms.push({id: uid(), floor: fl2, name, rent, people: 0, mgmt: null, tenant: '', phone: '', startReading: 0, active: false});
+    }
+    save(); render();
   };
 }
 
@@ -795,7 +864,8 @@ function paintWho() {
 function setStatus(s) { syncStatus = s; paintWho(); }
 document.querySelector('header').addEventListener('click', e => {
   const a = e.target.closest('[data-act]'); if (!a) return;
-  if (a.dataset.act === 'bell') bellDialog();
+  if (a.dataset.act === 'back') goBack();
+  else if (a.dataset.act === 'bell') bellDialog();
   else if (a.dataset.act === 'acct') acctDialog();
   else if (a.dataset.act === 'menuBtn') { ui.tab = 'menu'; ui.group = ''; render(); window.scrollTo(0, 0); }
 });
@@ -1005,10 +1075,12 @@ function viewHome() {
     <div class="tg">
       ${tile('docpen', 'Lập hợp đồng mới', 'newContract', '', noContract)}
       ${tile('userplus', 'Thêm khách', 'addPerson')}
+      ${tile('building', 'Thêm tầng / phòng', 'floorDlg')}
       ${tile('docx', 'Thanh lý hợp đồng', 'liquidate', '', expiring)}
       ${tile('invoice', 'Lập phiếu thu', 'mkBills', '', missing)}
       ${tile('wallet', 'Thu tiền', 'goTab', 'data-tab="bills"', unpaid)}
       ${tile('gauge', 'Ghi chỉ số điện', 'readings', '', noRead)}
+      ${tile('receipt', 'Chụp ảnh hóa đơn', 'bulkInv')}
     </div>
     <h3 class="sec">Menu quản lý nhanh</h3><p class="secsub">Một số lối tắt để truy cập nhanh</p>
     <div class="tg">
@@ -1052,15 +1124,14 @@ function viewMenu() {
 /* ---------- Hộp thoại thao tác nhanh ---------- */
 function pickRoomDialog(kind) {
   const d = $('#dlg2');
-  let rooms = S.rooms.filter(r => kind === 'contract' ? !activeContract(r.id) : !!activeContract(r.id));
-  if (kind === 'contract' && !rooms.length) rooms = S.rooms;
+  let rooms = S.rooms.filter(r => kind === 'contract' ? (!activeContract(r.id) && !peopleOf(r.id).length) : !!activeContract(r.id));
   rooms = [...rooms].sort((a, b) => (a.floor - b.floor) || nat(a.name, b.name));
   const title = kind === 'contract' ? 'Lập hợp đồng mới' : 'Thanh lý hợp đồng';
   d.innerHTML = `<form method="dialog" id="prf"><h2 style="margin-bottom:12px">${title}</h2>
     ${rooms.length ? `<label>Chọn phòng</label><select name="rid">${rooms.map(r => `<option value="${r.id}">Tầng ${r.floor} · Phòng ${esc(r.name)}${roomTenant(r).name ? ' — ' + esc(roomTenant(r).name) : ''}</option>`).join('')}</select>
       ${kind === 'liquidate' ? `<label style="margin-top:12px;display:flex;gap:8px;align-items:center"><input type="checkbox" name="leave" checked style="width:auto"> Cho tất cả người ở rời phòng</label>
       <label style="margin-top:8px;display:flex;gap:8px;align-items:center"><input type="checkbox" name="empty" checked style="width:auto"> Chuyển phòng sang trạng thái Trống</label>` : ''}`
-      : `<div class="muted">${kind === 'contract' ? 'Chưa có phòng nào. Hãy thêm phòng trước.' : 'Không có phòng nào đang có hợp đồng.'}</div>`}
+      : `<div class="muted">${kind === 'contract' ? 'Không còn phòng trống (phòng đang có khách thuê không được chọn). Hãy thêm phòng mới hoặc thanh lý hợp đồng.' : 'Không có phòng nào đang có hợp đồng.'}</div>`}
     <div class="row spread" style="margin-top:16px"><button type="button" class="btn" id="prc">Hủy</button>${rooms.length ? `<button class="btn primary">${kind === 'contract' ? 'Tiếp tục' : 'Thanh lý'}</button>` : ''}</div></form>`;
   d.showModal();
   $('#prc').onclick = () => d.close();
@@ -1081,15 +1152,16 @@ function pickRoomDialog(kind) {
 function readingsDialog() {
   const m = curMonth(); createBills(m);
   const bs = monthBills(m), d = $('#dlg2');
-  d.innerHTML = `<form method="dialog" id="rdf"><h2 style="margin-bottom:4px">Ghi chỉ số điện</h2><div class="muted" style="margin-bottom:10px">${monthLabel(m)} · nhập số điện mới của từng phòng</div>
-    ${bs.length ? bs.map(b => `<div class="row spread person" style="flex-wrap:nowrap"><span><b>Tầng ${floorOf(b)} · P${esc(b.roomName)}</b><br><span class="muted" style="font-size:13px">Số cũ: ${fmtN(b.old)}</span></span>
-      <input type="number" inputmode="decimal" min="0" name="n_${b.roomId}" value="${b.new ?? ''}" placeholder="số mới" style="width:130px"></div>`).join('') : '<div class="muted">Chưa có phòng nào đang thuê.</div>'}
+  d.innerHTML = `<form method="dialog" id="rdf"><h2 style="margin-bottom:4px">Ghi chỉ số điện</h2><div class="muted" style="margin-bottom:10px">${monthLabel(m)} · có thể sửa cả số cũ và số mới</div>
+    ${bs.length ? bs.map(b => `<div class="person"><b>Tầng ${floorOf(b)} · P${esc(b.roomName)}</b>
+      <div class="f" style="margin-top:6px"><div><label>Số cũ</label><input type="number" inputmode="decimal" min="0" name="o_${b.roomId}" value="${b.old ?? 0}"></div>
+      <div><label>Số mới</label><input type="number" inputmode="decimal" min="0" name="n_${b.roomId}" value="${b.new ?? ''}" placeholder="số mới"></div></div></div>`).join('') : '<div class="muted">Chưa có phòng nào đang thuê.</div>'}
     <div class="row spread" style="margin-top:16px"><button type="button" class="btn" id="rdc">Hủy</button>${bs.length ? '<button class="btn primary">Lưu chỉ số</button>' : ''}</div></form>`;
   d.showModal();
   $('#rdc').onclick = () => d.close();
   $('#rdf').onsubmit = () => {
     const f = new FormData($('#rdf'));
-    bs.forEach(b => { const v = num(f.get('n_' + b.roomId)); if (v !== null) b.new = v; });
+    bs.forEach(b => { const o = num(f.get('o_' + b.roomId)); if (o !== null) b.old = o; const v = num(f.get('n_' + b.roomId)); b.new = v; });
     save(); render();
   };
 }
@@ -1115,7 +1187,7 @@ function acctDialog() {
 }
 
 function groupHead(title, sub) {
-  return `<div class="row spread" style="margin-bottom:10px"><button class="btn sm" data-act="homeBack">‹ Trang chủ</button><span class="muted">${sub || ''}</span></div><h2 style="margin-bottom:8px">${title}</h2>`;
+  return `<div class="row spread" style="margin-bottom:10px"><button class="btn sm" data-act="homeBack">‹ Quay lại</button><span class="muted">${sub || ''}</span></div><h2 style="margin-bottom:8px">${title}</h2>`;
 }
 function viewGroupRooms() {
   const floors = [...S.floors].sort((a, b) => a - b), rented = S.rooms.filter(r => r.active).length;
@@ -1172,7 +1244,7 @@ function viewGroupMoney() {
 /* ---------- Sao lưu tự động ---------- */
 let lastBackupAt = 0, bkTimer = null; const bkCache = {};
 const backupText = () => CLOUD && me ? (lastBackupAt ? '🛡 Đã tự động sao lưu · lần gần nhất ' + new Date(lastBackupAt).toLocaleString('vi-VN') : '🛡 Tự động sao lưu hằng ngày') : '';
-function scheduleBackup() { if (bkTimer) return; bkTimer = setTimeout(() => { bkTimer = null; autoBackup(true); }, 10 * 60 * 1000); }
+function scheduleBackup() { if (bkTimer) return; bkTimer = setTimeout(() => { bkTimer = null; autoBackup(true); }, 4000); }
 async function autoBackup(force) {
   if (!CLOUD || !cloudReady || !me || !S.rooms.length) return false;
   const id = today(), ref = fb.doc(db, 'backups', id);
