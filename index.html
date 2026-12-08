@@ -172,7 +172,7 @@ const KEY = 'quanlynhatro.v1';
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt = n => new Intl.NumberFormat('vi-VN').format(Math.round(n || 0)) + ' VNĐ';
-const floorLbl = f => Number(f) === 0 ? 'Tầng trệt - lửng' : 'Tầng ' + f;
+const floorLbl = f => Number(f) === -1 ? 'Tầng trệt' : Number(f) === 0 ? 'Tầng lửng' : 'Tầng ' + f;
 const moneyStr = n => n ? new Intl.NumberFormat('vi-VN').format(Math.round(n)) : '';
 const parseMoney = v => Number(String(v == null ? '' : v).replace(/\D/g, '')) || 0;
 const moneyIn = (attrs, val) => `<span class="mny"><input type="text" inputmode="numeric" data-money ${attrs} value="${moneyStr(val)}" placeholder="0"><b>VNĐ</b></span>`;
@@ -649,7 +649,7 @@ function floorDialog() {
     <label>Tầng</label><select name="floor">${fl.map(f => `<option value="${f}">${floorLbl(f)} (đã có ${S.rooms.filter(r => r.floor === f).length} phòng)</option>`).join('')}<option value="new" selected>+ Tầng mới (tầng ${next})</option></select>
     <div class="f" style="margin-top:10px"><div><label>Số phòng muốn thêm</label><input name="n" type="number" inputmode="numeric" min="0" max="50" value="4"></div>
     <div><label>Giá phòng / tháng</label><input name="rent" type="number" inputmode="numeric" min="0" value="${S.settings.rent || (S.rooms.length ? S.rooms[S.rooms.length - 1].rent : 0)}"></div></div>
-    <p class="muted" style="font-size:13px">Tên phòng tự đặt theo tầng, ví dụ tầng 2: 201, 202, 203… Có thể sửa từng phòng sau.</p>
+    <p class="muted" style="font-size:13px">Tên phòng tự đặt theo tầng, ví dụ tầng lửng: 101, 102…; tầng 1: 201, 202… Có thể sửa từng phòng sau.</p>
     <div class="row spread" style="margin-top:14px"><button type="button" class="btn" id="ffc">Hủy</button><button class="btn primary">Thêm</button></div></form>`;
   d.showModal(); $('#ffc').onclick = () => d.close();
   $('#ff').onsubmit = () => {
@@ -657,7 +657,7 @@ function floorDialog() {
     if (!S.floors.includes(fl2)) S.floors.push(fl2);
     let k = S.rooms.filter(r => r.floor === fl2).length;
     for (let i = 0; i < n; i++) {
-      let name; do { k++; name = String(fl2 * 100 + k); } while (S.rooms.some(r => r.name === name));
+      let name; do { k++; name = fl2 < 0 ? (k === 1 ? 'Mặt bằng' : 'Mặt bằng ' + k) : String((fl2 + 1) * 100 + k); } while (S.rooms.some(r => r.name === name));
       S.rooms.push({id: uid(), floor: fl2, name, rent, people: 0, mgmt: null, tenant: '', phone: '', startReading: 0, active: false});
     }
     save(); render();
@@ -723,7 +723,7 @@ function viewSettings() {
         <div><label>Giá phòng mặc định (phòng thêm sau)</label>${moneyIn('data-s="rent"', s.rent || 0)}</div>
         <div><label>Chi phí khác (đ / phòng / tháng)</label>${moneyIn('data-s="extra"', s.extra || 0)}</div>
       </div></div>
-    ${admin ? `<div class="card"><h3 style="margin-bottom:4px">Thiết lập tầng &amp; phòng</h3><p class="muted" style="margin:0 0 10px">Xóa toàn bộ khách, hợp đồng, phòng và tầng cũ, rồi tạo lại: Tầng trệt - lửng (101–106), Tầng 1 (201–206), Tầng 2 (301–306), Tầng 3 (401–406). Có tự sao lưu trước khi xóa.</p><button class="btn danger" data-act="resetBuilding">Xóa &amp; tạo lại tầng, phòng</button></div>` : ''}
+    ${admin ? `<div class="card"><h3 style="margin-bottom:4px">Thiết lập tầng &amp; phòng</h3><p class="muted" style="margin:0 0 10px">Xóa toàn bộ khách, hợp đồng, phòng và tầng cũ, rồi tạo lại: Tầng trệt (Mặt bằng), Tầng lửng (101–106), Tầng 1 (201–206), Tầng 2 (301–306), Tầng 3 (401–406). Có tự sao lưu trước khi xóa.</p><button class="btn danger" data-act="resetBuilding">Xóa &amp; tạo lại tầng, phòng</button></div>` : ''}
     <div class="card"><h3 style="margin-bottom:4px">Sao lưu dữ liệu</h3>
       <p class="muted" style="margin:0 0 10px">${CLOUD ? 'Dữ liệu được tự động lưu lên đám mây và dùng chung trên mọi thiết bị đăng nhập. Bạn vẫn có thể xuất thêm một file sao lưu.' : 'Dữ liệu lưu trên trình duyệt của thiết bị này. Hãy xuất file để sao lưu hoặc chuyển sang máy khác.'}</p>
       <div class="row">${CLOUD ? '<button class="btn primary" data-act="bkNow">Sao lưu ngay</button><button class="btn" data-act="bkList">Xem các bản sao lưu</button>' : ''}<button class="btn" data-act="export">Xuất file sao lưu</button>
@@ -745,7 +745,7 @@ function exportData() {
   a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 async function resetBuilding() {
-  if (!confirm('Xóa TẤT CẢ khách, hợp đồng, phòng và tầng hiện có, rồi tạo lại:\n• Tầng trệt - lửng: phòng 101–106\n• Tầng 1: phòng 201–206\n• Tầng 2: phòng 301–306\n• Tầng 3: phòng 401–406\n\nHóa đơn đã thu được giữ lại. Hóa đơn chưa thu của các phòng cũ sẽ bị xóa. App tự sao lưu trước khi xóa.')) return;
+  if (!confirm('Xóa TẤT CẢ khách, hợp đồng, phòng và tầng hiện có, rồi tạo lại:\n• Tầng trệt: 1 phòng "Mặt bằng"\n• Tầng lửng: phòng 101–106\n• Tầng 1: phòng 201–206\n• Tầng 2: phòng 301–306\n• Tầng 3: phòng 401–406\n\nHóa đơn đã thu được giữ lại. Hóa đơn chưa thu của các phòng cũ sẽ bị xóa. App tự sao lưu trước khi xóa.')) return;
   if (!confirm('Chắc chắn xóa dữ liệu cũ? Có thể khôi phục từ bản sao lưu "trước khi xóa" trong Cài đặt.')) return;
   if (CLOUD && cloudReady && me) {
     try { const t = new Date(); await fb.setDoc(fb.doc(db, 'backups', today() + '~truoc-xoa-' + String(t.getHours()).padStart(2, '0') + String(t.getMinutes()).padStart(2, '0')), {json: JSON.stringify(S), at: Date.now(), by: me.id, rooms: S.rooms.length, people: S.people.length}); }
@@ -753,10 +753,11 @@ async function resetBuilding() {
   }
   const oldIds = new Set(S.rooms.map(r => r.id));
   Object.values(S.bills).forEach(mb => Object.keys(mb).forEach(id => { if (oldIds.has(id) && !mb[id].paid) delete mb[id]; }));
-  S.people = []; S.contracts = []; S.rooms = []; S.floors = [0, 1, 2, 3];
+  S.people = []; S.contracts = []; S.rooms = []; S.floors = [-1, 0, 1, 2, 3];
+  S.rooms.push({id: uid(), floor: -1, name: 'Mặt bằng', rent: S.settings.rent || 0, people: 0, mgmt: null, tenant: '', phone: '', startReading: 0, active: false});
   [[0, 101], [1, 201], [2, 301], [3, 401]].forEach(([fl, st]) => { for (let i = 0; i < 6; i++) S.rooms.push({id: uid(), floor: fl, name: String(st + i), rent: S.settings.rent || 0, people: 0, mgmt: null, tenant: '', phone: '', startReading: 0, active: false}); });
   save(); ui.tab = 'rooms'; render(); window.scrollTo(0, 0);
-  alert('Đã tạo lại 4 tầng, 24 phòng (đều đang trống). Hãy dùng "Lập hợp đồng mới" hoặc "Nhập Excel" để thêm khách.');
+  alert('Đã tạo lại 5 tầng, 25 phòng (đều đang trống). Hãy dùng "Lập hợp đồng mới" hoặc "Nhập Excel" để thêm khách.');
 }
 function resetAll() {
   if (confirm('Xóa TOÀN BỘ phòng và hóa đơn? Không thể hoàn tác.') && confirm('Chắc chắn xóa tất cả?')) {
@@ -955,7 +956,7 @@ async function importGuests(file) {
   fresh.forEach(g => {
     let r = g.room ? S.rooms.find(x => x.name === g.room) : null;
     if (!r && g.room) {
-      const fl = /^\d/.test(g.room) ? Number(g.room[0]) : 0; if (!S.floors.includes(fl)) S.floors.push(fl);
+      const fl = /^\d/.test(g.room) ? Number(g.room[0]) - 1 : -1; if (!S.floors.includes(fl)) S.floors.push(fl);
       r = {id: uid(), floor: fl, name: g.room, rent: S.settings.rent || 0, people: 0, mgmt: null, tenant: '', phone: '', startReading: 0, active: true}; S.rooms.push(r);
     }
     if (r) r.active = true;
